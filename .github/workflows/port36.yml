@@ -30,3 +30,8 @@ jobs:
         with:
           name: port36-home
           path: out/home.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: port36-stubs
+          path: ~/tinydroid-tools/fwstubs.jar
