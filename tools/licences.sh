@@ -3,7 +3,7 @@
 # come from OpenJDK (GPL 2, section 3) has to be offered at the same place as every package and as the browser version, where the address of somebody else's server is
 # not enough: openjdk-classes-src.tar.gz goes into the folder. dist.sh, dist-win.sh and web.sh call this.
 set -e
-cd "$(dirname "$0")/.."; I=$(realpath "$1"); O=$(realpath "$2"); F=target/openjdk-classes-src.tar.gz; G=https://android.googlesource.com/platform/libcore; T=refs/tags/android-11.0.0_r1
+cd "$(dirname "$0")/.."; I=$(realpath "$1"); O=$(realpath "$2"); F=target/openjdk-classes-src.tar.gz; G=https://android.googlesource.com/platform/libcore; T=refs/tags/android-16.0.0_r1
 [ -f "$I/NOTICE.txt" ] || { echo "$I/NOTICE.txt is missing, the notices of what is in the image. An image from tools/dev/setup.sh has it."; exit 1; }
 [ -f $F ] || {
     echo "fetching the source code of the OpenJDK classes"; W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; D=$W/openjdk-classes-src; mkdir -p target $D/ojluni/src/main

@@ -103,8 +103,8 @@ public abstract class Atm extends IActivityTaskManager.Stub {
         if (o != null && o.diff(n) == 0) return false;
         // other sizes alone are no reason: a phone would look whether the app has something for just those
         int d = o == null ? 0 : o.diff(n) & ~(ActivityInfo.CONFIG_WINDOW_CONFIGURATION | ActivityInfo.CONFIG_SCREEN_SIZE | ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE);
-        if ((d & ~a.info.getRealConfigChanged()) == 0) { x.addTransactionItem(new ActivityConfigurationChangeItem(a.token, new Configuration(n), new android.window.ActivityWindowInfo(), 0)); return false; }
-        x.addTransactionItem(new ActivityRelaunchItem(a.token, a.results, null, d, new android.util.MergedConfiguration(n, n), false, new android.window.ActivityWindowInfo(), 0));
+        if ((d & ~a.info.getRealConfigChanged()) == 0) { x.addTransactionItem(new ActivityConfigurationChangeItem(a.token, new Configuration(n), new android.window.ActivityWindowInfo())); return false; }
+        x.addTransactionItem(new ActivityRelaunchItem(a.token, a.results, null, d, new android.util.MergedConfiguration(n, n), false, new android.window.ActivityWindowInfo()));
         a.results = null;
         return true;
     }
@@ -536,7 +536,7 @@ public abstract class Atm extends IActivityTaskManager.Stub {
         if (t.state == NEW) {
             t.cfg = Boot.config();
             Boot.beside(t.info.applicationInfo);
-            x.addTransactionItem(new LaunchActivityItem(t.token, new Intent(t.intent), System.identityHashCode(t), t.info, new Configuration(Boot.config()), new Configuration(Boot.config()), 0, t.info.packageName, null, Am.PROC_TOP, t.icicle, null, t.results, null, null, true, null, null, null, null, false, null, null, new android.window.ActivityWindowInfo(), 0));
+            x.addTransactionItem(new LaunchActivityItem(t.token, new Intent(t.intent), System.identityHashCode(t), t.info, new Configuration(Boot.config()), new Configuration(Boot.config()), 0, t.info.packageName, null, Am.PROC_TOP, t.icicle, null, t.results, null, null, true, null, null, null, null, false, null, null, new android.window.ActivityWindowInfo()));
             t.results = null;
         } else {
             stay = t.cfg != Boot.config() && !adapt(t, x);
@@ -602,7 +602,7 @@ public abstract class Atm extends IActivityTaskManager.Stub {
             b.cfg = Boot.config();
             Boot.beside(b.info.applicationInfo);
             ClientTransaction x = tx(b);
-            x.addTransactionItem(new LaunchActivityItem(b.token, new Intent(b.intent), System.identityHashCode(b), b.info, new Configuration(Boot.config()), new Configuration(Boot.config()), 0, b.info.packageName, null, Am.PROC_TOP, b.icicle, null, b.results, null, null, true, null, null, null, null, false, null, null, new android.window.ActivityWindowInfo(), 0));
+            x.addTransactionItem(new LaunchActivityItem(b.token, new Intent(b.intent), System.identityHashCode(b), b.info, new Configuration(Boot.config()), new Configuration(Boot.config()), 0, b.info.packageName, null, Am.PROC_TOP, b.icicle, null, b.results, null, null, true, null, null, null, null, false, null, null, new android.window.ActivityWindowInfo()));
             b.results = null;
             x.addTransactionItem(new PauseActivityItem(b.token));
             b.visible = true; b.back = false; b.state = PAUSED;

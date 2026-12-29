@@ -543,7 +543,7 @@ public abstract class Pm extends IPackageManager.Stub {
     public PackageInfo getPackageInfo(String n, long flags, int user) { return getPackageInfo(n, (int) flags, user); }
     public PackageInfo getPackageInfoVersioned(VersionedPackage v, long flags, int user) { return getPackageInfoVersioned(v, (int) flags, user); }
     public int[] getPackageGids(String n, long flags, int user) { return getPackageGids(n, (int) flags, user); }
-    public PackageInfoList getInstalledPackages(long flags, int user) { return new PackageInfoList((java.util.List<PackageInfo>) getInstalledPackages((int) flags, user).getList()); }
+    public ParceledListSlice getInstalledPackages(long flags, int user) { return getInstalledPackages((int) flags, user); }
     public ParceledListSlice getInstalledApplications(long flags, int user) { return getInstalledApplications((int) flags, user); }
     public ParceledListSlice getPackagesHoldingPermissions(String[] some, long flags, int user) { return getPackagesHoldingPermissions(some, (int) flags, user); }
     public int getPackageUid(String n, long flags, int user) { return getPackageUid(n, (int) flags, user); }

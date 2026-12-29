@@ -45,7 +45,7 @@ public abstract class Am extends IActivityManager.Stub {
             core.putString("time_12_24", Boot.hours());
             core.putInt("debug_view_attributes", 0);
             t.bindApplication(ai.processName, ai, null, null, false, ProviderInfoList.fromList(pm.providers()), test == null ? null : test.name, null, test == null ? null : test.args, test, test == null ? null : Sys.implement(Probe.Hand.class), 0, false, false, false, false,
-                new Configuration(Boot.config()), compat(), null, core, "unknown", null, null, new long[0], new long[0], new long[0], false, null, new java.io.FileDescriptor(), 0L, 0L);
+                new Configuration(Boot.config()), compat(), null, core, "unknown", null, null, new long[0], new long[0], null, new java.io.FileDescriptor(), 0L, 0L);
         } catch (RemoteException e) { throw new RuntimeException(e); }
         Boot.clock();
         Prefs.moved();
@@ -188,7 +188,7 @@ public abstract class Am extends IActivityManager.Stub {
     }
     /** What is to be said to those who are bound: after the lock is given back, for with an executor of its own the app hears it right here. */
     private static final class Say { final IServiceConnection c; /* c null: this one stops, when all have heard it */ Svc stop; final ComponentName n; final IBinder b; final boolean dead; Say(IServiceConnection c, ComponentName n, IBinder b, boolean dead) { this.c = c; this.n = n; this.b = b; this.dead = dead; } }
-    private void say(List<Say> l) { for (Say s : l) try { if (s.c != null) s.c.connected(s.n, s.b, null, s.dead); else app.scheduleStopService(s.stop); } catch (RemoteException e) { } }
+    private void say(List<Say> l) { for (Say s : l) try { if (s.c != null) s.c.connected(s.n, s.b, s.dead); else app.scheduleStopService(s.stop); } catch (RemoteException e) { } }
     /** Those that run, and those that somebody waits for although nothing may start them. All that changes them has the lock of `svcs`: messages to the app wait for its queue, and
      *  a service must not be there twice, or be asked before it is made. */
     final HashMap<ComponentName, Svc> svcs = new HashMap<>(), idle = new HashMap<>();
@@ -206,7 +206,7 @@ public abstract class Am extends IActivityManager.Stub {
         for (Bind b : v.binds) ask(v, b, false);
         return v;
     }
-    private void ask(Svc s, Bind b, boolean again) throws RemoteException { if (b.asked && !again || b.conns.isEmpty()) return; b.asked = true; b.off = b.again = false; app.scheduleBindService(s, b.token, b.i, again, PROC_TOP, ++b.seq); }
+    private void ask(Svc s, Bind b, boolean again) throws RemoteException { if (b.asked && !again || b.conns.isEmpty()) return; b.asked = true; b.off = b.again = false; s.at().scheduleBindService(s, b.i, again, PROC_TOP, ++b.seq); }
     /**
      * There is one process, except for an app that wants several services of a kind at once (Pm.apart). A service that an app wants to have in another one (push, crash reports) works for itself
      * there, and nobody in this one sees whether it does: it is not started. Whoever binds to it wants to talk to it, though, and gets it here.
@@ -312,7 +312,7 @@ public abstract class Am extends IActivityManager.Stub {
                 for (int i = n - 1; i >= 0; i--) if (b.conns.get(i).c.asBinder() == c.asBinder()) b.conns.remove(i);
                 if (b.conns.size() == n) continue;
                 hit = true;
-                if (b.conns.isEmpty() && b.asked && !b.off && m == svcs) { b.off = true; b.again = false; try { app.scheduleUnbindService(s, b.token, b.i); } catch (RemoteException e) { } }
+                if (b.conns.isEmpty() && b.asked && !b.off && m == svcs) { b.off = true; b.again = false; try { s.at().scheduleUnbindService(s, b.i); } catch (RemoteException e) { } }
             }
             if (!hit) continue;
             any = true;

@@ -222,14 +222,22 @@ public final class Misc {
         static void away(boolean on) { away = on; typing(); }
         public InputMethodInfoSafeList getInputMethodList(int u, int d) { return InputMethodInfoSafeList.create(new ArrayList<>()); }
         public InputMethodInfoSafeList getEnabledInputMethodList(int u) { return InputMethodInfoSafeList.create(new ArrayList<>()); }
-        public void startInputOrWindowGainedFocus(int reason, IInputMethodClient c, IBinder w, int f, int soft, int wf, EditorInfo a, IRemoteInputConnection x, IRemoteAccessibilityInputConnection ax, IRemoteComputerControlInputConnection cx, int sdk, int user, ResultReceiver r, boolean wantVisible, int seq) {
+        public InputBindResult startInputOrWindowGainedFocus(int reason, IInputMethodClient c, IBinder w, int f, int soft, int wf, EditorInfo a, IRemoteInputConnection x, IRemoteAccessibilityInputConnection ax, int sdk, int user, android.window.ImeOnBackInvokedDispatcher dispatcher, boolean wantVisible) {
             // who takes no text gets keys. Views of games often say that they take some, but not that they are a field for it (2: IS_TEXT_EDITOR)
             // an input method that works on something for another field has to forget it
             if (a != null && half) { half = false; Sys.host("typing 1"); }
             if (a != null) { ic = x; session = 0; ei = a; field = x != null && a.inputType != 0 && (f & 2) != 0; shown = field; typing(); }
             if (c != null && client != c.asBinder()) { client = c.asBinder(); try { c.setActive(true, false); } catch (RemoteException e) { } }
             if (a == null || a.inputType == 0) Sys.host("ime 0");
-            if (c != null) try { c.onStartInputResult(new InputBindResult(InputBindResult.ResultCode.SUCCESS_WAITING_IME_SESSION, sessionObj, null, null, "tinydroid/.Ime", seq, false), seq); } catch (RemoteException e) { }
+            InputBindResult r = new InputBindResult(InputBindResult.ResultCode.SUCCESS_WAITING_IME_SESSION, sessionObj, null, null, "tinydroid/.Ime", 0, false);
+            if (c != null) try { c.onStartInputResult(r, 0); } catch (RemoteException e) { }
+            return r;
+        }
+        public boolean showSoftInput(IInputMethodClient c, IBinder w, android.view.inputmethod.ImeTracker.Token t, int a, int b, ResultReceiver r, int user, boolean d) {
+            if (!away) Sys.host("ime 1"); shown = true; typing(); if (r != null) r.send(2, null); return true;
+        }
+        public boolean hideSoftInput(IInputMethodClient c, IBinder w, android.view.inputmethod.ImeTracker.Token t, int f, ResultReceiver r, int user, boolean b) {
+            Sys.host("ime 0"); shown = false; typing(); if (r != null) r.send(3, null); return true;
         }
         static boolean commit(String s) { half = false; if (ic == null) return false; try { ic.commitText(new InputConnectionCommandHeader(session), s, 1); return true; } catch (RemoteException e) { return false; } }
         private static boolean half;

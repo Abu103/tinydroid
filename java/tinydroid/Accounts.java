@@ -258,7 +258,7 @@ public abstract class Accounts extends IAccountManager.Stub {
         }
         void end() { if (over) return; over = true; Am.get().unbindService(this); }
         void bad(int code, String why) { if (over) return; end(); try { if (to != null) to.onError(code, why); } catch (RemoteException e) { } }
-        public void connected(ComponentName n, IBinder b, android.app.IBinderSession s, boolean dead) {
+        public void connected(ComponentName n, IBinder b, boolean dead) {
             if (dead || b == null) { bad(AccountManager.ERROR_CODE_REMOTE_EXCEPTION, "disconnected"); return; }
             if (asked) return;
             asked = true;

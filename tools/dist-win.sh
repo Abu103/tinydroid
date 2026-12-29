@@ -11,7 +11,7 @@ rm -rf target/own target/own.zip; mkdir -p target/own/system/framework target/ow
 # what Check.cmd (tinydroid.exe --check) tries out is a download of its own: two small apps, and who signed the first one. They ask for nearly every permission, and some antivirus programs do not like that
 for a in suite hello; do [ -f target/$a.apk ] && [ -z "$(find tests/$a tests/apk.sh -newer target/$a.apk -type f)" ] || bash tests/apk.sh tests/$a target/$a.apk > /dev/null; done
 C=$T/check/$V; mkdir -p $C; cp target/suite.apk target/hello.apk $C/; cp LICENSE $C/LICENSE.txt
-java -jar ${BT:-${TOOLS:-$HOME/tinydroid-tools}/android-15}/lib/apksigner.jar verify --print-certs target/suite.apk 2> /dev/null | sed -n 's/.*SHA-256 digest: //p' > $C/suite.sig; [ -s $C/suite.sig ]
+java -jar ${BT:-${TOOLS:-$HOME/tinydroid-tools}/android-36}/lib/apksigner.jar verify --print-certs target/suite.apk 2> /dev/null | sed -n 's/.*SHA-256 digest: //p' > $C/suite.sig; [ -s $C/suite.sig ]
 rm -f "${O%.zip}-check.zip"; (cd $T && zip -q -9 -r "${O%.zip}-check.zip" check)
 (cd target/own && zip -q -9 -r ../own.zip system/framework/tinydroid.dex system/app/home.apk $I18N/translit66l.dat); export TINYDROID_OWN=$PWD/target/own.zip
 # flags in the environment would take the place of those in .cargo/config.toml, and without them the program breaks at the first exception

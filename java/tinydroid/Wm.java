@@ -157,9 +157,10 @@ public abstract class Wm extends IWindowManager.Stub {
     /** The window in front that fills the screen has the status bar in hand, and no other: it is heard when it hides it with a WindowInsetsController. The bar has no surface of its own. */
     private Win holder;
     private final InsetsSourceControl bar = new InsetsSourceControl(SB, WindowInsets.Type.statusBars(), null, true, new Point(), android.graphics.Insets.NONE);
+    private InsetsSourceControl[] array(Win w) { return w == holder ? new InsetsSourceControl[] { bar } : new InsetsSourceControl[0]; }
     private InsetsSourceControl.Array controls(Win w) {
         InsetsSourceControl.Array a = new InsetsSourceControl.Array();
-        a.set(w == holder ? new InsetsSourceControl[] { bar } : new InsetsSourceControl[0], false);
+        a.set(array(w), false);
         return a;
     }
     private void hand() {
@@ -290,7 +291,7 @@ public abstract class Wm extends IWindowManager.Stub {
         r.frames.displayFrame.set(w.on == null ? screen(w) : w.on.all());
         r.mergedConfiguration.setConfiguration(c, c);
         r.insetsState.set(insets(w), true);
-        r.activeControls = controls(w);
+        r.activeControls.set(array(w), false);
         r.activityWindowInfo = new android.window.ActivityWindowInfo();
     }
     /** The place that a window lies on has another size now. */
@@ -298,7 +299,7 @@ public abstract class Wm extends IWindowManager.Stub {
         layout(w); place(w);
         WindowRelayoutResult r = new WindowRelayoutResult();
         fill(r, w, c);
-        try { w.client.resized(r, draws, false, w.on == null ? 0 : w.on.id, false, false); } catch (RemoteException e) { }
+        try { w.client.resized(r.frames, draws, r.mergedConfiguration, r.insetsState, false, false, w.on == null ? 0 : w.on.id, 0, false, r.activityWindowInfo); } catch (RemoteException e) { }
     }
     /** It keeps its place, but nothing to draw on. */
     static void bare(Win w) { if (w.sc != null) try (SurfaceControl.Transaction t = new SurfaceControl.Transaction()) { t.hide(w.sc); t.remove(w.sc); t.apply(); } w.sc = null; }
@@ -312,7 +313,7 @@ public abstract class Wm extends IWindowManager.Stub {
     }
     void ime(int h) { if (h == imeHeight) return; imeHeight = h; for (Win w : new ArrayList<>(wins)) changed(w); }
     void focusApp(IBinder t) { }
-    void appVisible(IBinder t, boolean v) { for (Win w : new ArrayList<>(wins)) if (w.a.token == t) try { w.client.dispatchAppVisibility(v, 0); } catch (RemoteException e) { } }
+    void appVisible(IBinder t, boolean v) { for (Win w : new ArrayList<>(wins)) if (w.a.token == t) try { w.client.dispatchAppVisibility(v); } catch (RemoteException e) { } }
 
     // ---- input ----
     /** A finger that is down: whose it is (0: that of the mouse, others are those of keys, core/src/keymap.rs), its number for apps, the window that it came down on, since when that
@@ -634,7 +635,7 @@ public abstract class Wm extends IWindowManager.Stub {
     public int getDockedStackSide() { return -1; }
     public int getPreferredOptionsPanelGravity(int d) { return Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM; }
     public void getStableInsets(int d, Rect r) { r.set(0, d == 0 ? barHeight() : 0, 0, 0); }
-    public void getWindowInsets(int d, IBinder token, InsetsState out) { out.set(insets(null), true); }
+    public boolean getWindowInsets(int d, IBinder token, InsetsState out) { out.set(insets(null), true); return true; }
     public boolean getWindowInsets(WindowManager.LayoutParams a, int d, Rect c, Rect s, DisplayCutout.ParcelableWrapper cut, InsetsState out) {
         if (d != 0) { out.set(new InsetsState(), true); c.setEmpty(); s.setEmpty(); return false; }
         out.set(insets(null), true); c.set(0, barHidden ? 0 : barHeight(), 0, 0); s.set(0, barHeight(), 0, 0); return false;
@@ -644,7 +645,7 @@ public abstract class Wm extends IWindowManager.Stub {
     abstract static class Session extends IWindowSession.Stub {
         Wm wm;
         public IWindowId getWindowId(IBinder t) { Win w = wm.of(t); if (w == null) return null; if (w.id == null) w.id = new Id(w); return w.id; }
-        public int addToDisplayAsUser(IWindow c, WindowManager.LayoutParams a, int vis, int disp, int user, int requestedTypes, InputChannel ch, WindowRelayoutResult result) {
+        public int addToDisplayAsUser(IWindow c, WindowManager.LayoutParams a, int vis, int disp, int user, int requestedTypes, InputChannel ch, InsetsState st, InsetsSourceControl.Array ctl, Rect frame, float[] dim) {
             Win w = new Win();
             w.client = c;
             w.a = new WindowManager.LayoutParams();
@@ -657,10 +658,12 @@ public abstract class Wm extends IWindowManager.Stub {
             if (ch != null) { InputChannel[] p = InputChannel.openInputChannelPair("w"); w.in = p[0]; p[1].copyTo(ch); p[1].dispose(); }
             if (w.on == null) { wm.wins.add(w); wm.restack(); } else { w.rank = w.order; Boards.wins.add(w); }
             wm.layout(w);
-            if (result != null) wm.fill(result, w, Boot.config());
+            if (frame != null) frame.set(w.frame);
+            if (st != null) st.set(wm.insets(w), true);
+            if (ctl != null) ctl.set(wm.array(w), false);
             return WindowManagerGlobal.ADD_FLAG_APP_VISIBLE | (wm.fingers ? WindowManagerGlobal.ADD_FLAG_IN_TOUCH_MODE : 0);
         }
-        public int addToDisplay(IWindow c, WindowManager.LayoutParams a, int vis, int disp, int requestedTypes, InputChannel ch, WindowRelayoutResult result) { return addToDisplayAsUser(c, a, vis, disp, 0, requestedTypes, ch, result); }
+        public int addToDisplay(IWindow c, WindowManager.LayoutParams a, int vis, int disp, int requestedTypes, InputChannel ch, InsetsState st, InsetsSourceControl.Array ctl, Rect frame, float[] dim) { return addToDisplayAsUser(c, a, vis, disp, 0, requestedTypes, ch, st, ctl, frame, dim); }
         public void remove(IBinder c) {
             Win w = wm.of(c);
             if (w == null) return;
@@ -712,19 +715,12 @@ public abstract class Wm extends IWindowManager.Stub {
             if (w == wm.focus) wm.appearance(w);
             return res;
         }
-        public int relayout(IWindow c, WindowManager.LayoutParams a, int rw, int rh, int vis, int flags, int seq, int lastSyncSeqId, WindowRelayoutResult result, SurfaceControl out) { return doRelayout(c, a, rw, rh, vis, flags, seq, lastSyncSeqId, result, out); }
-        public int relayout2(IWindow c, WindowManager.LayoutParams a, int rw, int rh, int vis, int flags, int seq, int lastSyncSeqId, SurfaceControl out, WindowRelayoutResult result) { return doRelayout(c, a, rw, rh, vis, flags, seq, lastSyncSeqId, result, out); }
+        public int relayout(IWindow c, WindowManager.LayoutParams a, int rw, int rh, int vis, int flags, int seq, int lastSyncSeqId, WindowRelayoutResult result) { return doRelayout(c, a, rw, rh, vis, flags, seq, lastSyncSeqId, result, result == null ? null : result.surfaceControl); }
         public void relayoutAsync(IWindow c, WindowManager.LayoutParams a, int rw, int rh, int vis, int flags, int seq, int lastSyncSeqId) {
             WindowRelayoutResult r = new WindowRelayoutResult();
-            int res = doRelayout(c, a, rw, rh, vis, flags, seq, lastSyncSeqId, r, null);
+            int res = doRelayout(c, a, rw, rh, vis, flags, seq, lastSyncSeqId, r, r.surfaceControl);
             Win w = wm.of(c);
-            if (w != null && w.client != null) try { w.client.resized(r, (res & WindowManagerGlobal.RELAYOUT_RES_FIRST_TIME) != 0, false, w.on == null ? 0 : w.on.id, false, false); } catch (RemoteException e) { }
-        }
-        public void relayoutAsync2(IWindow c, WindowManager.LayoutParams a, int rw, int rh, int vis, int flags, int seq, int lastSyncSeqId, SurfaceControl out) {
-            WindowRelayoutResult r = new WindowRelayoutResult();
-            int res = doRelayout(c, a, rw, rh, vis, flags, seq, lastSyncSeqId, r, out);
-            Win w = wm.of(c);
-            if (w != null && w.client != null) try { w.client.resized(r, (res & WindowManagerGlobal.RELAYOUT_RES_FIRST_TIME) != 0, false, w.on == null ? 0 : w.on.id, false, false); } catch (RemoteException e) { }
+            if (w != null && w.client != null) try { w.client.resized(r.frames, (res & WindowManagerGlobal.RELAYOUT_RES_FIRST_TIME) != 0, r.mergedConfiguration, r.insetsState, false, false, w.on == null ? 0 : w.on.id, 0, false, r.activityWindowInfo); } catch (RemoteException e) { }
         }
         public void finishDrawing(IWindow c, SurfaceControl.Transaction t, int seqId) { Win w = wm.of(c); if (w == null || w.on != null) return; if (Atm.get().front(owner(w))) Sys.host("seen"); Atm.get().drawn(owner(w)); if (!w.drawn) { w.drawn = true; if (w.splash != null) w.splash.end(); Sys.host("drawn " + w.a.getTitle()); } }
         public void updateRequestedVisibleTypes(IWindow c, int types, android.view.inputmethod.ImeTracker.Token token) {
@@ -735,8 +731,12 @@ public abstract class Wm extends IWindowManager.Stub {
             Misc.Ime.request((types & WindowInsets.Type.ime()) != 0);
         }
         public void updateAnimatingTypes(IWindow c, int types, android.view.inputmethod.ImeTracker.Token token) { }
-        public InputChannel grantInputChannel(WindowInputChannelParams p) { InputChannel[] pair = InputChannel.openInputChannelPair(p == null || p.inputHandleName == null ? "w" : p.inputHandleName); if (p != null && p.clientToken != null && wm.extra != null) wm.extra.put(p.clientToken, pair[0]); return pair[1]; }
-        public void updateInputChannel(WindowInputChannelParams p) { }
+        public void grantInputChannel(int displayId, SurfaceControl surface, IBinder clientToken, android.window.InputTransferToken hostToken, int windowHandle, int type, int flags, int privateFlags, IBinder focusToken, android.window.InputTransferToken focusHostToken, String name, InputChannel out) {
+            InputChannel[] pair = InputChannel.openInputChannelPair(name == null ? "w" : name);
+            if (clientToken != null && wm.extra != null) wm.extra.put(clientToken, pair[0]);
+            if (out != null) { pair[1].copyTo(out); pair[1].dispose(); }
+        }
+        public void updateInputChannel(IBinder clientToken, int windowHandle, SurfaceControl surface, int type, int flags, int privateFlags, Region region) { }
         public void getDisplayFrame(IWindow c, Rect r) { r.set(wm.screen(wm.of(c))); }
         public boolean getInTouchMode() { return wm.fingers; }
         public void setInTouchMode(boolean on) { wm.fingers = on; }

@@ -128,7 +128,7 @@ final class Probe extends IInstrumentationWatcher.Stub {
         public boolean injectInputEvent(android.view.InputEvent e, boolean wait, boolean extra) { robot(); return Wm.get().inject(e, wait ? 2 : 0); }
         public boolean injectInputEvent(android.view.InputEvent e, boolean wait) { return injectInputEvent(e, wait, false); }
         public boolean setRotation(int r) { if (r == UiAutomation.ROTATION_UNFREEZE) Wm.get().thawRotation(null); else Wm.get().freezeRotation(r == UiAutomation.ROTATION_FREEZE_CURRENT ? -1 : r, null); return true; }
-        public boolean takeScreenshot(android.graphics.Rect crop, android.window.ScreenCaptureInternal.ScreenCaptureListener listener, int rotation) { return false; }
+        public boolean takeScreenshot(android.graphics.Rect crop, android.window.ScreenCapture.ScreenCaptureListener listener, int rotation) { return false; }
         public android.graphics.Bitmap takeScreenshot(android.graphics.Rect crop, int rotation) {
             int[] d = Sys.display(), px;
             while ((px = Sys.screen()) == null) SystemClock.sleep(4);

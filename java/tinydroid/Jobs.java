@@ -67,7 +67,7 @@ public abstract class Jobs extends IJobScheduler.Stub {
             public void acknowledgeGetTransferredDownloadBytesMessage(int id, int seq, long bytes) { }
             public void acknowledgeGetTransferredUploadBytesMessage(int id, int seq, long bytes) { }
         };
-        public void connected(ComponentName n, IBinder b, android.app.IBinderSession session, boolean dead) {
+        public void connected(ComponentName n, IBinder b, boolean dead) {
             if (dead || b == null) { h.post(() -> end(this, true)); return; }
             if (s != null || over) return;
             s = IJobService.Stub.asInterface(b);
