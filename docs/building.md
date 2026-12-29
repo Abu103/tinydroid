@@ -22,8 +22,8 @@ A stable Rust from the last months is fine; 1.97 and 1.99 are known to work. A c
 
 | Path | |
 |---|---|
-| `~/tinydroid-tools/android-15` | build tools: `aapt2`, `d8`, `apksigner` |
-| `~/tinydroid-tools/android-11` | `android.jar` of platform 30 |
+| `~/tinydroid-tools/android-36` | build tools: `aapt2`, `d8`, `apksigner` |
+| `~/tinydroid-tools/android-16` | `android.jar` of platform 30 |
 | `~/tinydroid-tools/platform-tools` | `adb` |
 | `~/tinydroid-tools/fwstubs.jar` | the classes of the framework with the hidden ones, made out of the image by `tools/dev/dexstub.py`; our Java code is compiled against it |
 | `image/` | the system image, 100 MB |
@@ -92,7 +92,7 @@ Before you give a package to others, read the next section, [NOTICE](../NOTICE) 
 `setup.sh` makes it in two steps, which you can also do by hand:
 
     tools/dev/sysroot.py arm64-v8a-30_r02.zip SYSROOT
-    tools/mkimage.py SYSROOT image --d8 ~/tinydroid-tools/android-15/lib/d8.jar
+    tools/mkimage.py SYSROOT image --d8 ~/tinydroid-tools/android-36/lib/d8.jar
 
 `sysroot.py` reads the system partition and its modules (APEX) out of the package `system-images;android-30;aosp_atd;arm64-v8a` of the Android SDK. That is Android 11 as Google builds it from the sources of AOSP for automated tests, without apps of Google. `mkimage.py` takes what apps need and leaves out the rest: 20 JAR files become one set of DEX files, resources and locale data keep the languages and densities that are asked for (`--locales`, `--density`, `--width`), and of the fonts a few remain. The locale data of all other languages go into a file of their own, `world66l.dat`, of which only the pages of the languages in use are read. The words of Android itself, such as Copy and Cancel, are in `java/words/words.txt` for 80 other languages: `java.sh` makes a second table of resources out of them (`tools/words.py`), which only a device opens that speaks one of these. The code itself is not changed, with one exception: the libraries `libssl.so` and `libcrypto.so` get other names, because apps bring their own under these.
 
@@ -114,7 +114,7 @@ The image in that package is from 2020 and 2021. `mkimage.py` adds the root cert
 
 `mkimage.py` writes the full texts into `image/NOTICE.txt`, as they come with Google's package, for the parts that are in the image. The package scripts do not take an image without it. [NOTICE](../NOTICE) names the same parts once more, together with everything else that is in a package.
 
-About the package itself: Google offers it under the [Android SDK License Agreement](https://developer.android.com/studio/terms). You accept it for yourself when you run `setup.sh`, so read it first. It is for developing apps for compatible implementations of Android (3.1, 3.2), and it does not allow passing the SDK on (3.4). It also says that components under an open-source licence are governed by that licence alone (3.5), and the parts in the image are all of that kind. Whoever does not want to rely on that can build the image from the sources of AOSP, tag `android-11.0.0_r48` or a similar one: `mkimage.py` takes any folder with `system/`, the unpacked modules in `apex/<name>/`, and a `NOTICE.txt`. We have not tried that yet. This is what we understand, not legal advice.
+About the package itself: Google offers it under the [Android SDK License Agreement](https://developer.android.com/studio/terms). You accept it for yourself when you run `setup.sh`, so read it first. It is for developing apps for compatible implementations of Android (3.1, 3.2), and it does not allow passing the SDK on (3.4). It also says that components under an open-source licence are governed by that licence alone (3.5), and the parts in the image are all of that kind. Whoever does not want to rely on that can build the image from the sources of AOSP, tag `android-16.0.0_r48` or a similar one: `mkimage.py` takes any folder with `system/`, the unpacked modules in `apex/<name>/`, and a `NOTICE.txt`. We have not tried that yet. This is what we understand, not legal advice.
 
 ### The order of things in the image
 

@@ -1,12 +1,12 @@
 #!/bin/bash
 # patch.sh [binary]: an app keeps its translated code (core/src/dj/kept.rs), and at the next start another version of a module that it loads later is there, or a patch whose class takes
 # the place of one of its own: the fields lie elsewhere then, though the files that the app came with are the same
-cd "$(dirname "$0")/.."; . tools/dev/env.sh; B=${1:-$BIN}; D=$(mktemp -d); ok=0; bad=0; T=tests/patch; A=target/patch.apk; P=$TOOLS/android-11/android.jar
+cd "$(dirname "$0")/.."; . tools/dev/env.sh; B=${1:-$BIN}; D=$(mktemp -d); ok=0; bad=0; T=tests/patch; A=target/patch.apk; P=$TOOLS/android-16/android.jar
 make() {
     local p; mkdir -p $D/p/assets; cp -r $T/AndroidManifest.xml $T/src $D/p/
     for p in module1 module2 fix parent grandparent; do
         mkdir -p $D/$p; javac -nowarn --release 8 -cp $P -d $D/$p $(find $T/$p -name '*.java') && (cd $D/$p && jar cf0 ../$p.jar .) || return 1
-        java -cp $TOOLS/android-15/lib/d8.jar com.android.tools.r8.D8 --release --min-api 23 --lib $P --output $D/$p $D/$p.jar && cp $D/$p/classes.dex $D/p/assets/$p.dex || return 1
+        java -cp $TOOLS/android-36/lib/d8.jar com.android.tools.r8.D8 --release --min-api 23 --lib $P --output $D/$p $D/$p.jar && cp $D/$p/classes.dex $D/p/assets/$p.dex || return 1
     done
     bash tests/apk.sh $D/p $A $D/module1.jar
 }

@@ -63,7 +63,7 @@ Google's services or something in their place, several devices on one computer, 
 
 ## Reading
 
-- What a device with Android 11 has to do: [Compatibility Definition](https://source.android.com/docs/compatibility/11/android-11-cdd)
+- What a device with Android 11 has to do: [Compatibility Definition](https://source.android.com/docs/compatibility/11/android-16-cdd)
 - Translators: [why Rosetta 2 is fast](https://dougallj.wordpress.com/2022/11/09/why-is-rosetta-2-fast/), [Berberis](https://android.googlesource.com/platform/frameworks/libs/binary_translation/+/refs/heads/master), [Digitalis](https://digitalisx64.github.io/)
 - Several cores: [QEMU](https://qemu.googlesource.com/qemu/+/021e68ea63c2ca29a657d59ca0a41ee37ecc4513/docs/devel/multi-thread-tcg.rst), [exclusive access on top of compare-and-swap](https://www.sld.cs.columbia.edu/pubs/cota_cgo17.pdf)
 - Frames: [refresh rates in Android](https://developer.android.com/games/optimize/display-refresh-rate-change)

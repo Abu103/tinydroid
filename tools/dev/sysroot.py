@@ -68,7 +68,7 @@ def main():
             with zipfile.ZipFile(p) as i:
                 # the first field of the manifest is the name
                 m = i.read('apex_manifest.pb'); name = m[2:2 + m[1]].decode()
-                if name not in MODULES: continue
+                if name not in MODULES and not name.startswith('com.android.'): continue
                 i.extract('apex_payload.img', tmp); dump(tmp + '/apex_payload.img', '/', f'{tmp}/x/apex/{name}')
                 if 'assets/NOTICE.html.gz' in i.namelist(): open(f'{tmp}/x/apex/{name}/NOTICE.html.gz', 'wb').write(i.read('assets/NOTICE.html.gz'))
             print('module', name)

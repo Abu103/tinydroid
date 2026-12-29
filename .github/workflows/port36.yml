@@ -1,0 +1,32 @@
+name: port36
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - run: sudo apt-get -o Acquire::Retries=5 update -q && sudo apt-get install -yq clang lld openjdk-17-jdk-headless e2fsprogs zip ffmpeg adb
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: android
+        with:
+          path: |
+            image
+            ~/tinydroid-tools
+          key: android36-${{ hashFiles('tools/mkimage.py', 'tools/dev/sysroot.py', 'tools/dev/setup.sh', 'tools/dev/java.sh', 'java/build.sh', 'tools/start.used') }}
+      - if: steps.android.outputs.cache-hit != 'true'
+        run: bash tools/dev/setup.sh -y
+      - name: build java
+        run: bash tools/dev/java.sh
+      - name: build tinydroid
+        run: cargo build --profile quick -p tinydroid
+      - name: boot home
+        run: |
+          mkdir -p out
+          target/quick/tinydroid --no-stats --script "wait 8000; shot out/home.png; mem" 2>&1 | tail -20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: port36-home
+          path: out/home.png

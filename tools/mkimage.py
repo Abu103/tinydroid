@@ -53,6 +53,30 @@ def jars_for(S, api):
             out.append(j)
     return out
 
+def jars_for(S):
+    """The platform JARs in a sysroot, including the ones that newer releases move to APEX modules."""
+    if all(os.path.exists(os.path.join(S, j)) for j in JARS):
+        return list(JARS)
+    cand = []
+    for d in ('apex/com.android.art/javalib', 'apex/com.android.i18n/javalib'):
+        for f in ('core-oj.jar', 'core-libart.jar', 'core-icu4j.jar', 'okhttp.jar', 'bouncycastle.jar', 'apache-xml.jar'):
+            cand.append(d + '/' + f)
+    cand += ['system/framework/' + f for f in ('ext.jar', 'framework.jar', 'telephony-common.jar', 'voip-common.jar', 'ims-common.jar', 'framework-graphics.jar', 'framework-location.jar', 'framework-ondeviceintelligence-platform.jar')]
+    cand += ['apex/com.android.conscrypt/javalib/conscrypt.jar', 'apex/com.android.media/javalib/updatable-media.jar']
+    cand += JARS
+    apex = os.path.join(S, 'apex')
+    if os.path.isdir(apex):
+        for mod in sorted(os.listdir(apex)):
+            jl = os.path.join(apex, mod, 'javalib')
+            if not os.path.isdir(jl): continue
+            for f in sorted(os.listdir(jl)):
+                if f.endswith('.jar') and (f.startswith('framework-') or f == 'conscrypt.jar'):
+                    cand.append(f'apex/{mod}/javalib/{f}')
+    out = []
+    for j in cand:
+        if j not in out and os.path.exists(os.path.join(S, j)): out.append(j)
+    return out
+
 FONTS = ["Roboto-%s.ttf" % s for s in ("Regular", "Bold", "Medium", "Light", "Thin", "Black", "Italic", "BoldItalic", "MediumItalic", "LightItalic", "ThinItalic", "BlackItalic")] + \
         ["DroidSansMono.ttf", "NotoSansSymbols-Regular-Subsetted.ttf", "NotoSerif-Regular.ttf", "NotoSerif-Bold.ttf", "NotoSerif-Italic.ttf", "NotoSerif-BoldItalic.ttf"]
 
@@ -371,7 +395,7 @@ def main():
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(P('system/framework')); os.makedirs(P('system/fonts')); os.makedirs(P('system/etc'))
     print('platform code'); env = {k: v for k, v in os.environ.items() if not k.endswith('JAVA_OPTIONS') and k != 'JAVA_TOOL_OPTIONS'}
-    r = subprocess.run(['java', '-Xmx5g', '-cp', opt['d8'], 'com.android.tools.r8.D8', '--release', '--min-api', '30', '--android-platform-build', '--no-desugaring', *(['--startup-profile', opt['profile']] if 'profile' in opt else []), '--output', P('system/framework')] + [os.path.join(S, j) for j in JARS], capture_output=True, text=True, env=env)
+    r = subprocess.run(['java', '-Xmx5g', '-cp', opt['d8'], 'com.android.tools.r8.D8', '--release', '--min-api', '36', '--android-platform-build', '--no-desugaring', *(['--startup-profile', opt['profile']] if 'profile' in opt else []), '--output', P('system/framework')] + [os.path.join(S, j) for j in jars_for(S)], capture_output=True, text=True, env=env)
     if r.returncode: sys.exit(r.stderr)
     print('  ' + ', '.join(f'{f} {os.path.getsize(P("system/framework", f)) >> 10} KiB' for f in sorted(os.listdir(P('system/framework')))))
     subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'arrange.py'), out], check=True)
