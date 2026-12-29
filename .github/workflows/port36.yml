@@ -1,5 +1,5 @@
 name: port36
-on: { workflow_dispatch: }
+on: { workflow_dispatch: {}, push: { branches: [android-16] } }
 permissions: { contents: read }
 jobs:
   build:
