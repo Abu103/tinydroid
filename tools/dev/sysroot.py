@@ -69,7 +69,10 @@ def main():
                 # the first field of the manifest is the name
                 m = i.read('apex_manifest.pb'); name = m[2:2 + m[1]].decode()
                 if name not in MODULES and not name.startswith('com.android.'): continue
-                i.extract('apex_payload.img', tmp); dump(tmp + '/apex_payload.img', '/', f'{tmp}/x/apex/{name}')
+                payload = next((n for n in i.namelist() if n.endswith('apex_payload.img') or n.endswith('/apex_payload.img')), None)
+                if payload is None:
+                    print('no apex payload in', a, i.namelist()[:8]); continue
+                i.extract(payload, tmp); dump(os.path.join(tmp, payload), '/', f'{tmp}/x/apex/{name}')
                 if 'assets/NOTICE.html.gz' in i.namelist(): open(f'{tmp}/x/apex/{name}/NOTICE.html.gz', 'wb').write(i.read('assets/NOTICE.html.gz'))
             print('module', name)
         shutil.rmtree(tmp + '/x/system/apex')
