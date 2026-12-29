@@ -402,7 +402,7 @@ def main():
     # everything in the jars that is not code
     with zipfile.ZipFile(P('system/framework/framework.jar'), 'w', zipfile.ZIP_DEFLATED) as o:
         seen = set()
-        for j in JARS:
+        for j in jars_for(S):
             z = zipfile.ZipFile(os.path.join(S, j))
             for i in z.infolist():
                 n = i.filename

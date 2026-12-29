@@ -70,9 +70,19 @@ def main():
                 m = i.read('apex_manifest.pb'); name = m[2:2 + m[1]].decode()
                 if name not in MODULES and not name.startswith('com.android.'): continue
                 payload = next((n for n in i.namelist() if n.endswith('apex_payload.img') or n.endswith('/apex_payload.img')), None)
-                if payload is None:
+                raw = i.read(payload) if payload else None
+                if raw is None and 'original_apex' in i.namelist():
+                    raw = i.read('original_apex')
+                    if raw[:2] == b'PK':
+                        import io
+                        with zipfile.ZipFile(io.BytesIO(raw)) as j:
+                            inner = next((n for n in j.namelist() if n.endswith('apex_payload.img')), None)
+                            raw = j.read(inner) if inner else None
+                    elif raw[1080:1082] != b'Sï':
+                        print('unknown original_apex', a, len(raw), raw[:8].hex()); raw = None
+                if raw is None:
                     print('no apex payload in', a, i.namelist()[:8]); continue
-                i.extract(payload, tmp); dump(os.path.join(tmp, payload), '/', f'{tmp}/x/apex/{name}')
+                img = os.path.join(tmp, 'payload.img'); open(img, 'wb').write(raw); dump(img, '/', f'{tmp}/x/apex/{name}'); os.remove(img)
                 if 'assets/NOTICE.html.gz' in i.namelist(): open(f'{tmp}/x/apex/{name}/NOTICE.html.gz', 'wb').write(i.read('assets/NOTICE.html.gz'))
             print('module', name)
         shutil.rmtree(tmp + '/x/system/apex')
