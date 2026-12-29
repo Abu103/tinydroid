@@ -76,7 +76,8 @@ public final class Prefs {
     private static String own(String k) { return k + "." + Pm.get().app.packageName; }
     /** May this app go on in the background? (PowerManager.isIgnoringBatteryOptimizations) */
     static boolean stays(String pkg) { return get("background." + pkg, "0").equals("1"); }
-    static void stays(boolean on) { put(own("background"), on ? "1" : null); }
+    static void stays(String pkg, boolean on) { put("background." + pkg, on ? "1" : null); }
+    static void stays(boolean on) { stays(Pm.get().app.packageName, on); }
     static void held(int r) { put(own("rotate"), r == 0 ? null : "" + r); }
     /** From the window. The first time it says how one gets out again. */
     static void full(String v) {

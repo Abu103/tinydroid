@@ -5,6 +5,9 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.*;
+import android.content.res.AssetManager;
+import android.content.res.ApkAssets;
+import android.content.res.XmlResourceParser;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.ArrayMap;
@@ -30,6 +33,10 @@ public abstract class Pm extends IPackageManager.Stub {
     final java.util.Map<ComponentName, Integer> enabled = java.util.Collections.synchronizedMap(new ArrayMap<>());
     PackageParser.Package app;
     long installed;
+    /** Packages, providers and intents the running app asks to see in its manifest. */
+    private final java.util.Set<String> queryPackages = Collections.synchronizedSet(new java.util.HashSet<>());
+    private final java.util.Set<String> queryProviders = Collections.synchronizedSet(new java.util.HashSet<>());
+    private static final String ANDROID = "http://schemas.android.com/apk/res/android";
 
     /** The storage that all apps lie on, as every phone calls its own (StorageManager.UUID_DEFAULT). Some send it on as a text, and break off if there is none. */
     private static final java.util.UUID STORAGE = new java.util.UUID(0x412176649172527aL, 0xb3d5edabb50a7d69L);
@@ -40,7 +47,38 @@ public abstract class Pm extends IPackageManager.Stub {
         Sys.setPackage(p.packageName, p.mVersionName, Bundles.base(path));
         granted.addAll(grants(p.packageName));
         installed = new File(path).lastModified();
+        readQueries(path);
         return app = p;
+    }
+    /** Reads the <queries> element of the app's manifest: who else it may see. */
+    private void readQueries(String path) {
+        queryPackages.clear();
+        queryProviders.clear();
+        try (AssetManager am = new AssetManager.Builder().addApkAssets(ApkAssets.loadFromPath(path)).build();
+             XmlResourceParser p = am.openXmlResourceParser("AndroidManifest.xml")) {
+            int depth = 0, queries = -1;
+            for (int t = p.getEventType(); ; t = p.next()) {
+                if (t == XmlResourceParser.START_TAG) {
+                    String tag = p.getName();
+                    if ("queries".equals(tag) && queries < 0) queries = depth;
+                    else if (queries >= 0 && depth == queries + 1) {
+                        if ("package".equals(tag)) {
+                            String name = p.getAttributeValue(ANDROID, "name");
+                            if (name != null) queryPackages.add(name);
+                        } else if ("provider".equals(tag)) {
+                            String authorities = p.getAttributeValue(ANDROID, "authorities");
+                            if (authorities != null) for (String a : authorities.split(";")) if (!a.isEmpty()) queryProviders.add(a);
+                        }
+                    }
+                    depth++;
+                } else if (t == XmlResourceParser.END_TAG) {
+                    depth--;
+                    if (queries >= 0 && depth == queries) queries = -1;
+                } else if (t == XmlResourceParser.END_DOCUMENT) break;
+            }
+        } catch (Exception e) {
+            android.util.Log.w("tinydroid", "queries " + path, e);
+        }
     }
     /** An app as it is known to itself, and to the tests that are an app of their own. */
     PackageParser.Package read(String path) throws Exception {
@@ -131,6 +169,9 @@ public abstract class Pm extends IPackageManager.Stub {
     private boolean has(String lib) { for (String n : made()) if (n.equals(lib)) return true; return false; }
     /** Others see it if they are stores and the like, which ask for that, or so old that nobody had to ask. */
     boolean sees() { return app != null && (app.applicationInfo.targetSdkVersion < 30 || app.requestedPermissions.contains("android.permission.QUERY_ALL_PACKAGES") || home()); }
+    /** The app may see this package through its <queries> list. */
+    private boolean queryPackage(String n) { return n != null && queryPackages.contains(n); }
+    boolean sees(String n) { return sees() || app != null && (app.packageName.equals(n) || queryPackage(n)); }
     /** Something happened to this app. */
     void changed(String n) { if (app == null || !n.equals(app.packageName)) pkgs.remove(n); }
     /** Where the files of another app lie: on a phone none of these is missing, and apps that list what is installed make a File of each */
@@ -142,7 +183,7 @@ public abstract class Pm extends IPackageManager.Stub {
     }
     PackageParser.Package pkg(String n) {
         PackageParser.Package p = pkgs.get(n);
-        if (p == null && n != null && !"android".equals(n) && sees()) { Apps.App a = Apps.find(n); if (a != null) try { p = new PackageParser().parsePackage(new File(a.file), 0); sign(p, a.file); p.applicationInfo.flags |= ApplicationInfo.FLAG_INSTALLED | (a.system ? ApplicationInfo.FLAG_SYSTEM : 0); if (p.applicationInfo.processName == null) p.applicationInfo.processName = n; p.applicationInfo.uid = UID + 1; p.applicationInfo.splitSourceDirs = p.applicationInfo.splitPublicSourceDirs = p.splitCodePaths; place(p.applicationInfo, p.baseCodePath); pkgs.put(n, p); } catch (Exception e) { return null; } }
+        if (p == null && n != null && !"android".equals(n) && sees(n)) { Apps.App a = Apps.find(n); if (a != null) try { p = new PackageParser().parsePackage(new File(a.file), 0); sign(p, a.file); p.applicationInfo.flags |= ApplicationInfo.FLAG_INSTALLED | (a.system ? ApplicationInfo.FLAG_SYSTEM : 0); if (p.applicationInfo.processName == null) p.applicationInfo.processName = n; p.applicationInfo.uid = UID; p.applicationInfo.splitSourceDirs = p.applicationInfo.splitPublicSourceDirs = p.splitCodePaths; place(p.applicationInfo, p.baseCodePath); for (String s : new String[] { "", "/files", "/cache", "/code_cache", "/databases", "/shared_prefs" }) new File("/data/user/0/" + n + s).mkdirs(); new File("/data/user_de/0/" + n).mkdirs(); pkgs.put(n, p); } catch (Exception e) { return null; } }
         if (p == null && "android".equals(n)) {
             try {
                 p = new PackageParser().parsePackage(new File("/system/framework/framework-res.apk"), 0);
@@ -245,8 +286,8 @@ public abstract class Pm extends IPackageManager.Stub {
         }
         return p;
     }
-    public ParceledListSlice getInstalledPackages(int flags, int user) { ArrayList<PackageInfo> l = new ArrayList<>(); if (app != null) l.add(getPackageInfo(app.packageName, flags, 0)); if (sees()) for (Apps.App a : Apps.list()) if (!a.pkg.equals(app.packageName)) l.add(brief(a, flags)); l.add(getPackageInfo("android", flags, 0)); return new ParceledListSlice<>(l); }
-    public ParceledListSlice getInstalledApplications(int flags, int user) { ArrayList<ApplicationInfo> l = new ArrayList<>(); if (app != null) l.add(getApplicationInfo(app.packageName, flags, 0)); if (sees()) for (Apps.App a : Apps.list()) if (!a.pkg.equals(app.packageName)) l.add(Apps.info(a).applicationInfo); l.add(getApplicationInfo("android", flags, 0)); return new ParceledListSlice<>(l); }
+    public ParceledListSlice getInstalledPackages(int flags, int user) { ArrayList<PackageInfo> l = new ArrayList<>(); if (app != null) l.add(getPackageInfo(app.packageName, flags, 0)); for (Apps.App a : Apps.list()) if (app != null && !a.pkg.equals(app.packageName) && sees(a.pkg)) l.add(brief(a, flags)); l.add(getPackageInfo("android", flags, 0)); return new ParceledListSlice<>(l); }
+    public ParceledListSlice getInstalledApplications(int flags, int user) { ArrayList<ApplicationInfo> l = new ArrayList<>(); if (app != null) l.add(getApplicationInfo(app.packageName, flags, 0)); for (Apps.App a : Apps.list()) if (app != null && !a.pkg.equals(app.packageName) && sees(a.pkg)) l.add(Apps.info(a).applicationInfo); l.add(getApplicationInfo("android", flags, 0)); return new ParceledListSlice<>(l); }
     /** With a SIM card this is a phone, without one a tablet: apps that want a number ask for it. */
     private static final String[] PHONE = { "android.hardware.telephony", "android.hardware.telephony.gsm" };
     private static boolean phone() { return "READY".equals(android.os.SystemProperties.get("gsm.sim.state")); }
@@ -269,10 +310,10 @@ public abstract class Pm extends IPackageManager.Stub {
     public boolean hasSigningCertificate(String n, byte[] cert, int type) { return signed(pkg(n), cert, type); }
     public boolean hasUidSigningCertificate(int uid, byte[] cert, int type) { String[] n = getPackagesForUid(uid); return n != null && signed(pkg(n[0]), cert, type); }
     /** Does the app that asks know this package? */
-    private boolean there(String n) { return "android".equals(n) || app != null && app.packageName.equals(n) || sees() && Apps.find(n) != null; }
+    private boolean there(String n) { return "android".equals(n) || app != null && app.packageName.equals(n) || sees(n) && Apps.find(n) != null; }
     public String getInstallerPackageName(String n) {
         // (stores ask about one app after the other, and to look for one takes a file for each that is installed: once is enough)
-        Apps.App a = sees() || app != null && app.packageName.equals(n) ? Apps.find(n) : null;
+        Apps.App a = app != null && sees(n) ? Apps.find(n) : null;
         if (a == null && !there(n)) throw new IllegalArgumentException("Unknown package: " + n);
         return a == null ? null : Apps.from(a);
     }
@@ -317,7 +358,16 @@ public abstract class Pm extends IPackageManager.Stub {
         return null;
     }
     public ProviderInfo resolveContentProvider(String auth, int flags, int user) {
-        if (app != null) for (PackageParser.Provider a : app.providers) if (a.info.authority != null) for (String s : a.info.authority.split(";")) if (s.equals(auth)) return PackageParser.generateProviderInfo(a, flags | 0x200, st, 0);
+        if (app != null) {
+            for (PackageParser.Provider a : app.providers) if (a.info.authority != null) for (String s : a.info.authority.split(";")) if (s.equals(auth)) return PackageParser.generateProviderInfo(a, flags | 0x200, st, 0);
+            boolean declared = queryProviders.contains(auth);
+            for (Apps.App x : Apps.list()) {
+                if (x.pkg.equals(app.packageName) || !sees(x.pkg) && !declared) continue;
+                PackageParser.Package p = pkg(x.pkg);
+                if (p == null) continue;
+                for (PackageParser.Provider a : p.providers) if (a.info.authority != null) for (String s : a.info.authority.split(";")) if (s.equals(auth)) return PackageParser.generateProviderInfo(a, flags | 0x200, st, 0);
+            }
+        }
         return Store.info(auth);
     }
     List<ProviderInfo> providers() {

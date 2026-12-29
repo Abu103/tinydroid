@@ -84,10 +84,18 @@ public final class Ask extends Activity {
         String a = String.valueOf(i.getAction());
         if (Roles.known(role(i)) || a.equals(KEYS) || a.equals(CERT) || a.equals(RING) || special(i) != null) return true;
         if (a.equals(MORE)) return !kinds(i).isEmpty();
-        // the pages of the app itself
+        // the pages of the app itself, and the battery page of another app that it asks for
         android.content.pm.PackageParser.Package p = Pm.get().app;
-        if (p == null || !a.equals(STAYS) && (i.getData() == null || !p.packageName.equals(i.getData().getSchemeSpecificPart()))) return false;
-        return a.equals(STAYS) || a.equals(OWN) || a.equals(UNUSED) || a.equals(STAY) && p.requestedPermissions.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS");
+        if (p == null) return false;
+        String data = i.getData() == null ? null : i.getData().getSchemeSpecificPart();
+        if (a.equals(STAY)) {
+            if (data == null) return p.requestedPermissions.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS");
+            if (!Pm.get().sees(data)) return false;
+            android.content.pm.PackageParser.Package q = Pm.get().pkg(data);
+            return q != null && q.requestedPermissions.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS");
+        }
+        if (!a.equals(STAYS) && (data == null || !p.packageName.equals(data))) return false;
+        return a.equals(STAYS) || a.equals(OWN) || a.equals(UNUSED);
     }
 
     private ArrayList<Group> left;
@@ -109,7 +117,7 @@ public final class Ask extends Activity {
         else if (a.equals(RING)) ring();
         else if (a.equals(CERT)) say(null, tr("Certificates can't be installed on this device."));
         else if (a.equals(MORE) || i.hasExtra(TYPES) || i.hasExtra(AccountManager.KEY_ACCOUNTS)) { if (before == null) accounts(); }
-        else if (a.equals(STAY)) stay();
+        else if (a.equals(STAY)) stay(i.getData() == null ? Pm.get().app.packageName : i.getData().getSchemeSpecificPart());
         else if (takes(i)) own();
         else { left = open(i.getStringArrayExtra(NAMES)); next(); }
     }
@@ -236,9 +244,11 @@ public final class Ask extends Activity {
             .setNegativeButton(tr("Cancel"), (x, w) -> finish()).setOnCancelListener(x -> finish()));
     }
     /** May the app go on in the background? A phone answers with a yes at once if that was said before. */
-    private void stay() {
-        if (Prefs.stays(Pm.get().app.packageName)) { setResult(RESULT_OK); finish(); return; }
-        Browse.show(box().setMessage(tr("Let {0} always run in the background?", label())).setPositiveButton(tr("Allow"), (x, w) -> { Prefs.stays(true); setResult(RESULT_OK); finish(); }).setNegativeButton(tr("Don't allow"), (x, w) -> finish()).setOnCancelListener(x -> finish()));
+    private void stay(String pkg) {
+        if (Prefs.stays(pkg)) { setResult(RESULT_OK); finish(); return; }
+        android.content.pm.PackageParser.Package q = Pm.get().pkg(pkg);
+        String name = q == null ? label() : String.valueOf(getPackageManager().getApplicationLabel(q.applicationInfo));
+        Browse.show(box().setMessage(tr("Let {0} always run in the background?", name)).setPositiveButton(tr("Allow"), (x, w) -> { Prefs.stays(pkg, true); setResult(RESULT_OK); finish(); }).setNegativeButton(tr("Don't allow"), (x, w) -> finish()).setOnCancelListener(x -> finish()));
     }
     /** What the app may, to change it: the page of the app in the settings */
     private void own() {
