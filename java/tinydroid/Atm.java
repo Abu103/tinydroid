@@ -275,6 +275,8 @@ public abstract class Atm extends IActivityTaskManager.Stub {
     }
     private static Intent intent(Parcel p) { Intent i = Intent.CREATOR.createFromParcel(p); i.replaceExtras(bundle(p)); return i; }
     private static final int FORMAT = 0x4d33;
+    /** A television has other pages than a phone: what was left open on one of them is not brought back on the other. */
+    private static int format() { return Boot.tv() ? -FORMAT : FORMAT; }
     // how often the app has started itself again within a minute; its process was ended by an activity in another one; it has crashed
     private int again;
     private long since;
@@ -313,7 +315,7 @@ public abstract class Atm extends IActivityTaskManager.Stub {
         if (l.isEmpty() || Pm.get().home()) { f.delete(); return; }
         Parcel p = Parcel.obtain();
         try {
-            p.writeLong(System.currentTimeMillis()); p.writeInt(FORMAT); p.writeInt(Pm.get().app.mVersionCode); p.writeInt(again); p.writeLong(since); p.writeInt(l.size());
+            p.writeLong(System.currentTimeMillis()); p.writeInt(format()); p.writeInt(Pm.get().app.mVersionCode); p.writeInt(again); p.writeLong(since); p.writeInt(l.size());
             for (Act a : l) {
                 p.writeString(a.info.name); put(p, a.intent); p.writeInt(a.to == null ? -1 : l.indexOf(a.to)); p.writeInt(a.req); p.writeString(a.who);
                 // state that holds live objects cannot be written; the activity starts afresh then
@@ -331,7 +333,7 @@ public abstract class Atm extends IActivityTaskManager.Stub {
             f.delete(); // if this goes wrong it goes wrong once
             p.unmarshall(b, 0, b.length); p.setDataPosition(0);
             long age = System.currentTimeMillis() - p.readLong();
-            if (p.readInt() != FORMAT || p.readInt() != Pm.get().app.mVersionCode || age < 0 || age > 6 * 3600_000L) return false;
+            if (p.readInt() != format() || p.readInt() != Pm.get().app.mVersionCode || age < 0 || age > 6 * 3600_000L) return false;
             again = p.readInt(); since = p.readLong();
             ArrayList<Act> l = new ArrayList<>();
             for (int n = p.readInt(); n > 0; n--) {
@@ -374,8 +376,10 @@ public abstract class Atm extends IActivityTaskManager.Stub {
     }
     /** Start the main activity of the installed app. */
     void home() {
-        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(Pm.get().app.packageName);
+        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Boot.tv() ? Intent.CATEGORY_LEANBACK_LAUNCHER : Intent.CATEGORY_LAUNCHER).setPackage(Pm.get().app.packageName);
         List<ResolveInfo> l = Pm.get().activities(i, null, 0);
+        // not every app has a page for televisions
+        if (l.isEmpty() && Boot.tv()) l = Pm.get().activities(i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(Pm.get().app.packageName), null, 0);
         if (l.isEmpty() && Pm.get().home()) l = Pm.get().activities(i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(Pm.get().app.packageName), null, 0);
         if (l.isEmpty()) {
             // it is there for others (an icon pack, a plug-in, a service): nothing to show, and that is said on the home screen

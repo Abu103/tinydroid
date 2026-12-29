@@ -207,6 +207,7 @@ const HELP: &str = "  --serve PORT     show the screen at http://localhost:PORT
   --gl gpu|cpu     who draws OpenGL: the graphics card of this computer or the processor; auto: as it fits
   --game           mode for games for whatever runs: no limit for memory, 60 frames per second; --no-game: never. Without either it is on for games
   --landscape      hold the device lying, for apps that do not mind
+  --tv             a television: 1920x1080, a remote control (arrows, Enter, Esc) instead of fingers, and the pages that apps have for it
   --link ADDRESS   from the browser of this computer: an address for an app that waits for one (always the last option)
   --console        a shell of the device, for commands such as fps, rate, game, rotate, pm, am, input (help lists them)
   --size WxH --dpi N --locale id-ID --565
@@ -230,7 +231,7 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
     let mut raw: Vec<String> = vec![];
-    let mut noadb = false;
+    let (mut noadb, mut tv) = (false, false);
     let mut jit = std::env::var("TINYDROID_JIT").map_or(true, |v| v != "0");
     #[cfg(windows)]
     let (mut pick, mut off, mut check, mut probe) = (None, false, None, None);
@@ -265,6 +266,7 @@ fn main() {
             "--fps" => o.cfg.props.push(("tinydroid.fps".into(), v.parse::<u32>().unwrap_or(0).to_string())),
             "--console" => { o.console = true; i -= 1; }
             "--game" | "--no-game" => { o.cfg.props.push(("tinydroid.game".into(), if a[i - 2] == "--game" { "on" } else { "off" }.into())); i -= 1; }
+            "--tv" => { o.cfg.props.push(("tinydroid.tv".into(), "1".into())); tv = true; i -= 1; }
             "--landscape" => { o.cfg.props.push(("tinydroid.rotate".into(), "1".into())); i -= 1; }
             "--script" => o.script = v,
             "--sys" => o.sys = v,
@@ -296,6 +298,11 @@ fn main() {
             s if s.starts_with("--") => { eprintln!("unknown option {s}\n{FIRST}{HELP}"); std::process::exit(2); }
             s => { o.apk = s.into(); i -= 1; }
         }
+    }
+    // a television lies, and is as big for an app whatever it is made of: 960x540 dp
+    if tv {
+        if !a.iter().any(|x| x == "--size") { (o.cfg.w, o.cfg.h) = (1920, 1080); }
+        if !a.iter().any(|x| x == "--dpi") { o.cfg.dpi = o.cfg.w.min(o.cfg.h) * 160 / 540; }
     }
     // the system image lies next to the program, or at the top of the source tree
     let exe = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).unwrap_or_default();
@@ -852,7 +859,7 @@ fn run(mut o: Opt, raw: Vec<String>) -> Result<(), String> {
 /// than usual. How many, if that is so.
 #[cfg(windows)]
 fn sharp(o: &Opt, data: &str) -> Option<(i32, i32, i32)> {
-    if std::env::args().any(|a| a == "--size") { return None; }
+    if std::env::args().any(|a| a == "--size" || a == "--tv") { return None; }
     let app = apk(o.open.as_deref()?);
     let what = disk::text(format!("{data}/data/system/apps/{}.txt", app.get(1..)?.replace('/', "-"))).ok()?;
     let set = disk::text(format!("{data}/data/system/prefs")).ok()?;
@@ -888,7 +895,7 @@ fn window_first(o: &mut Opt) -> Result<(), String> {
     os::guard();
     if o.quiet == 4 { o.quiet = 5; }
     if o.cfg.net { o.cfg.net = disk::text(format!("{d}\\network")).map_or(true, |s| s.trim() != "0"); }
-    if !std::env::args().any(|a| a == "--size") { let (x, y, z) = w::fit(); o.cfg.w = x; o.cfg.h = y; if !std::env::args().any(|a| a == "--dpi") { o.cfg.dpi = z; } }
+    if !std::env::args().any(|a| a == "--size" || a == "--tv") { let (x, y, z) = w::fit(); o.cfg.w = x; o.cfg.h = y; if !std::env::args().any(|a| a == "--dpi") { o.cfg.dpi = z; } }
     if let Some((x, y, z)) = sharp(o, &d) { o.cfg.w = x; o.cfg.h = y; o.cfg.dpi = z; }
     w::open(o.cfg.w, o.cfg.h, o.cfg.net);
     w::dots(o.cfg.dpi);

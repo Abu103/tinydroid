@@ -164,6 +164,8 @@ public final class Boot {
     }
     /** The device is held another way: the next one who asks gets a new one. */
     static void turned() { cfg = null; }
+    /** Was it started as a television (--tv)? Then apps see one: a remote control instead of fingers, and their own pages for it. */
+    static boolean tv() { return "1".equals(android.os.SystemProperties.get("tinydroid.tv")); }
     static Configuration config() {
         if (cfg != null) return cfg;
         int[] d = Sys.display();
@@ -178,12 +180,13 @@ public final class Boot {
         c.screenLayout = Configuration.reduceScreenLayout(Configuration.resetScreenLayout(0), Math.max(d[0], d[1]) * 160 / d[2], Math.min(d[0], d[1]) * 160 / d[2]);
         c.screenLayout = c.screenLayout & ~(Configuration.SCREENLAYOUT_LAYOUTDIR_MASK | Configuration.SCREENLAYOUT_ROUND_MASK) | Configuration.SCREENLAYOUT_LAYOUTDIR_LTR | Configuration.SCREENLAYOUT_ROUND_NO;
         c.colorMode = Configuration.COLOR_MODE_HDR_NO | Configuration.COLOR_MODE_WIDE_COLOR_GAMUT_NO;
-        c.touchscreen = Configuration.TOUCHSCREEN_FINGER;
+        c.touchscreen = tv() ? Configuration.TOUCHSCREEN_NOTOUCH : Configuration.TOUCHSCREEN_FINGER;
         c.keyboard = Configuration.KEYBOARD_NOKEYS;
         c.keyboardHidden = Configuration.KEYBOARDHIDDEN_NO;
         c.hardKeyboardHidden = Configuration.HARDKEYBOARDHIDDEN_YES;
-        c.navigation = Configuration.NAVIGATION_NONAV;
-        c.uiMode = Configuration.UI_MODE_TYPE_NORMAL | Configuration.UI_MODE_NIGHT_NO;
+        c.navigation = tv() ? Configuration.NAVIGATION_DPAD : Configuration.NAVIGATION_NONAV;
+        if (tv()) c.navigationHidden = Configuration.NAVIGATIONHIDDEN_NO;
+        c.uiMode = (tv() ? Configuration.UI_MODE_TYPE_TELEVISION : Configuration.UI_MODE_TYPE_NORMAL) | Configuration.UI_MODE_NIGHT_NO;
         c.setLocales(locales);
         c.windowConfiguration.setBounds(new Rect(0, 0, d[0], d[1]));
         c.windowConfiguration.setAppBounds(new Rect(0, 0, d[0], d[1]));
