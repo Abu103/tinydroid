@@ -78,7 +78,7 @@ def main():
                         with zipfile.ZipFile(io.BytesIO(raw)) as j:
                             inner = next((n for n in j.namelist() if n.endswith('apex_payload.img')), None)
                             raw = j.read(inner) if inner else None
-                    elif raw[1080:1082] != b'Sï':
+                    elif raw[1080:1082] != bytes([0x53, 0xef]):
                         print('unknown original_apex', a, len(raw), raw[:8].hex()); raw = None
                 if raw is None:
                     print('no apex payload in', a, i.namelist()[:8]); continue
