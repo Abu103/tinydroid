@@ -409,7 +409,7 @@ def main():
                 if n.endswith('.dex') or n.endswith('/') or n.startswith('META-INF/MANIFEST') or '/geocoding/' in n or n in seen: continue
                 seen.add(n); o.writestr(zipfile.ZipInfo(n, (2009, 1, 1, 0, 0, 0)), z.read(n), zipfile.ZIP_DEFLATED)
         print(f'  {len(seen)} resources of the class path')
-    print('resources'); prune_apk(os.path.join(S, 'system/framework/framework-res.apk'), P('system/framework/framework-res.apk'), loc, den, wid)
+    print('resources'); shutil.copy2(os.path.join(S, 'system/framework/framework-res.apk'), P('system/framework/framework-res.apk'))
     f = icu_file(S); rel = os.path.relpath(f, S); os.makedirs(os.path.dirname(P(rel)), exist_ok=True); prune_icu(f, P(rel), loc); world_icu(out, S)
     print('fonts'); x = open(os.path.join(S, 'system/etc/fonts.xml')).read()
     def fam(m):
