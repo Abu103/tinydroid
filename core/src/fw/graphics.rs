@@ -626,6 +626,10 @@ pub fn register(n: &mut Nats) {
     for f in ["nativeClassInit", "fft_initialize", "fft_detect", "fft_get_face", "fft_destroy"] { n.n(f, |_, _| Ok(0)); }
     n.class("Landroid/graphics/Shader;");
     n.n("nativeGetFinalizer", |_, _| Ok(crate::unshare::<Shader>()));
+    n.class("Landroid/graphics/RuntimeShader;");
+    for s in ["nativeCreateBuilder", "nativeCreateShader", "createNativeInstance", "getNativeShaderBuilder"] { n.n(s, |_, _| Ok(1)); }
+    n.n("nativeGetFinalizer", |_, _| Ok(crate::finalizer::<u8>()));
+    for s in ["nativeUpdateChild", "nativeUpdateColorFilter", "nativeUpdateShader", "nativeUpdateUniforms", "setColorUniform", "setFloatUniform", "setIntUniform", "setInputBuffer", "setInputColorFilter", "setInputShader", "setInputXfermode", "setUniform", "setWorkingColorSpace"] { n.n(s, |_, _| Ok(0)); }
     fn cols(vm: &Vm, c: Ref, p: Ref) -> Vec<u32> { let v: Vec<u32> = (0..vm.heap.len(c)).map(|i| color_long(vm.heap.r64(c, 8 + i * 8) as i64)).collect(); let ps = if p == 0 { None } else { Some(far(vm, p)) };
         let mut l = ramp(&v, ps.as_deref());
         // colours that sRGB does not have: as they are, behind the others
