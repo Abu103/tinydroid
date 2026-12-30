@@ -74,8 +74,15 @@ public final class Apps {
             return a;
         } catch (Exception e) { return null; }
     }
+    private static boolean lentSeen;
+    /** The home screen, which looks into new files, may never run: what is lent for this run is looked into when somebody first asks. */
+    private static synchronized void seeLent() {
+        if (lentSeen) return;
+        lentSeen = true;
+        for (File f : files()) if (lent(f) && !f.getPath().equals(Boot.file) && load(f) == null && f.exists()) add(f.getPath());
+    }
     /** Apps that are known already. */
-    public static List<App> list() { ArrayList<App> l = new ArrayList<>(); for (File f : files()) { App a = load(f); if (a != null) l.add(a); } return l; }
+    public static List<App> list() { seeLent(); ArrayList<App> l = new ArrayList<>(); for (File f : files()) { App a = load(f); if (a != null) l.add(a); } return l; }
     /** Files nobody has looked into yet. A name without a file (a link that leads nowhere) is none: somebody would try it again and again. */
     public static List<String> fresh() {
         ArrayList<String> l = new ArrayList<>();

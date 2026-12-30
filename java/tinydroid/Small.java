@@ -134,7 +134,9 @@ final class Small {
     static int effect(String kind, Object[] to) { UUID k = UUID.fromString(kind); String n = "Effect"; for (Object[] e : EFFECTS) if (e[0].equals(k)) n = (String) e[1]; to[0] = effect(k, n); return AudioEffect.SUCCESS; }
     /** The runtime asks for these in place of AudioSystem.listAudioPorts: a speaker and a microphone. */
     static int ports(ArrayList<AudioPort> l, int[] generation) throws Exception {
-        Constructor<?> p = AudioDevicePort.class.getDeclaredConstructors()[0], h = p.getParameterTypes()[0].getDeclaredConstructor(int.class);
+        Class<?> handle = Class.forName("android.media.AudioHandle");
+        // named by its types: there is more than one, and their order changes between versions
+        Constructor<?> p = AudioDevicePort.class.getDeclaredConstructor(handle, String.class, int[].class, int[].class, int[].class, int[].class, AudioGain[].class, int.class, String.class, int[].class, int[].class), h = handle.getDeclaredConstructor(int.class);
         h.setAccessible(true); p.setAccessible(true);
         for (int i = 0; i < 2; i++)
             l.add((AudioPort) p.newInstance(h.newInstance(i + 1), i == 0 ? "Speaker" : "Built-In Mic", new int[] { 48000 }, new int[] { i == 0 ? AudioFormat.CHANNEL_OUT_STEREO : AudioFormat.CHANNEL_IN_MONO },
