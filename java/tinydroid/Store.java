@@ -149,7 +149,7 @@ public final class Store {
     // ---- the providers of the system exist once somebody asks for them ----
     private static final HashMap<String, ContentProvider> live = new HashMap<>();
     static ProviderInfo info(String auth) {
-        String n = People.AUTH.equals(auth) ? "tinydroid.People" : Dates.AUTH.equals(auth) ? "tinydroid.Dates" : Calls.AUTH.equals(auth) || Calls.BLOCKED.equals(auth) ? "tinydroid.Calls" : Texts.SMS.equals(auth) || Texts.MMS.equals(auth) || Texts.BOTH.equals(auth) ? "tinydroid.Texts" : "user_dictionary".equals(auth) ? "tinydroid.Words" : DOCS.equals(auth) ? "tinydroid.Docs" : MEDIA.equals(auth) ? "tinydroid.Media" : LOADS.equals(auth) ? "tinydroid.Loads" : null;
+        String n = People.AUTH.equals(auth) ? "tinydroid.People" : Dates.AUTH.equals(auth) ? "tinydroid.Dates" : Calls.AUTH.equals(auth) || Calls.BLOCKED.equals(auth) ? "tinydroid.Calls" : Texts.SMS.equals(auth) || Texts.MMS.equals(auth) || Texts.BOTH.equals(auth) ? "tinydroid.Texts" : "user_dictionary".equals(auth) ? "tinydroid.Words" : DOCS.equals(auth) ? "tinydroid.Docs" : MEDIA.equals(auth) ? "tinydroid.Media" : LOADS.equals(auth) ? "tinydroid.Loads" : auth != null && auth.endsWith(".gsf.gservices") ? "tinydroid.Loads" : null;
         if (n == null) return null;
         ProviderInfo p = new ProviderInfo();
         p.authority = auth; p.name = n; p.packageName = "android"; p.processName = "android"; p.exported = p.grantUriPermissions = p.enabled = true;
