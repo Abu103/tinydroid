@@ -13,19 +13,17 @@ const UNSUPPORTED: &str = "Ljava/lang/UnsupportedOperationException;";
 const FRAME: &str = "Ldalvik/system/EmulatedStackFrame;";
 fn err<T>(c: &'static str, s: impl Into<String>) -> Result<T, Trap> { Err(Trap::New(c, s.into())) }
 
-/// The kinds of handles, the numbers of java.lang.invoke.MethodHandle. 2 is a method that runs as it is named: a private one, or a constructor
+/// The kinds of handles, the numbers of java.lang.invoke.MethodHandle on Android 16. 2 is a method that runs as it is named: a private one, or a constructor
 const VIRTUAL: u32 = 0;
 const SUPER: u32 = 1;
 const STATIC: u32 = 3;
 const INTERFACE: u32 = 4;
 const TRANSFORM: u32 = 5;
-/// The same for a handle that wants to see the types of its caller, and not have them converted
-const AS_CALLED: u32 = 6;
-const VAR: u32 = 7;
-const VAR_EXACT: u32 = 8;
-const GET: u32 = 9;
-const SET: u32 = 10;
-const GET_STATIC: u32 = 11;
+const VAR: u32 = 6;
+const VAR_EXACT: u32 = 7;
+const GET: u32 = 8;
+const SET: u32 = 9;
+const GET_STATIC: u32 = 10;
 
 /// What can be done to a variable, in the order of VarHandle.AccessMode
 const MODES: [&str; 31] = ["get", "set", "getVolatile", "setVolatile", "getAcquire", "setRelease", "getOpaque", "setOpaque", "compareAndSet", "compareAndExchange", "compareAndExchangeAcquire",
@@ -164,13 +162,12 @@ fn handle(vm: &mut Vm, t: &mut Thread, h: Ref, exact: bool, call: Sig, args: Vec
         let n = if nominal != 0 { sig(vm, nominal) } else { to.clone() };
         if n != want { return differ(vm, &n, &want); }
     }
-    if matches!(kind, TRANSFORM | AS_CALLED) {
+    if kind == TRANSFORM {
         let m = what as u32 - 1;
         let f = if passed != 0 { passed } else {
-            if kind == AS_CALLED { to = want.clone(); }
             let args = convert(vm, &want, &to, args)?;
             let from = method_type(vm, &want);
-            frame(vm, &to, &args, [from, if kind == AS_CALLED { from } else { own }])
+            frame(vm, &to, &args, [from, own])
         };
         // (this instruction is longer than other calls: only what comes after a call by us goes on behind it, so there has to be something also if nobody wants an answer)
         return Err(Trap::call(m, &[h, f]).then(back, &[to.ret, out, 0, f], 8));
