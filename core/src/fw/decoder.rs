@@ -70,9 +70,20 @@ pub fn named(vm: &mut Vm, id: u8) -> NRes {
     let c = vm.boot("Landroid/graphics/ColorSpace;");
     let t = vm.t();
     vm.ensure_init(t, c)?;
-    let f = vm.static_by_name(c, "sNamedColorSpaces");
-    let l = vm.static_get(f) as Ref;
-    Ok(if l != 0 && (id as u32) < vm.heap.len(l) { vm.heap.r32(l, 8 + id as u32 * 4) as u64 } else { 0 })
+    if let Some(f) = vm.find_field(c, b"sNamedColorSpaces", None) {
+        let l = vm.static_get(f) as Ref;
+        return Ok(if l != 0 && (id as u32) < vm.heap.len(l) { vm.heap.r32(l, 8 + id as u32 * 4) as u64 } else { 0 });
+    }
+    if let Some(f) = vm.find_field(c, b"sNamedColorSpaceMap", None) {
+        let map = vm.static_get(f) as Ref;
+        if map == 0 { return Ok(0); }
+        let ic = vm.boot("Ljava/lang/Integer;");
+        let boxed = mk(vm, ic, "(I)V", &[id as u32])?;
+        let hc = vm.boot("Ljava/util/HashMap;");
+        let m = vm.method(hc, "get", "(Ljava/lang/Object;)Ljava/lang/Object;");
+        return Err(Trap::call(m, &[map, boxed as u32]));
+    }
+    Ok(0)
 }
 
 pub fn register(n: &mut Nats) {
