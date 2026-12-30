@@ -645,7 +645,7 @@ pub fn register(n: &mut Nats) {
     n.class("Landroid/graphics/LinearGradient;");
     n.n("nativeCreate", |vm, a| Ok(crate::shared(Rc::new(Shader { kind: Kind::Linear((a.f(3), a.f(4)), (a.f(5), a.f(6))), local: omx(a.j(1)), lut: cols(vm, a.r(7), a.r(8)), tile: a.i(9) as u8 }))));
     n.class("Landroid/graphics/RadialGradient;");
-    n.n("nativeCreate", |vm, a| Ok(crate::shared(Rc::new(Shader { kind: Kind::Radial((a.f(2), a.f(3)), a.f(4)), local: omx(a.j(0)), lut: cols(vm, a.r(5), a.r(6)), tile: a.i(7) as u8 }))));
+    n.n("nativeCreate", |vm, a| Ok(crate::shared(Rc::new(Shader { kind: Kind::Radial((a.f(5), a.f(6)), a.f(7)), local: omx(a.j(0)), lut: cols(vm, a.r(8), a.r(9)), tile: a.i(10) as u8 }))));
     n.class("Landroid/graphics/SweepGradient;");
     n.n("nativeCreate", |vm, a| Ok(crate::shared(Rc::new(Shader { kind: Kind::Sweep((a.f(2), a.f(3))), local: omx(a.j(0)), lut: cols(vm, a.r(4), a.r(5)), tile: 0 }))));
     n.class("Landroid/graphics/BitmapShader;");
