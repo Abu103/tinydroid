@@ -380,6 +380,7 @@ pub fn register(n: &mut Nats) {
         Ok(vm.str_utf16(&v) as u64)
     });
     n.q("fastSubstring", |vm, a| Ok(substring(vm, a.r(0), a.u(1), a.u(2)) as u64));
+    n.q("doRepeat", |vm, a| { let n = a.i(1); if n <= 0 { return Ok(vm.str_new("") as u64); } let s = vm.str_get(a.r(0)); Ok(vm.str_new(&s.repeat(n as usize)) as u64) });
     n.q("fillBytesLatin1", |vm, a| { let s = a.r(0); let d = a.r(1); let o = a.u(2) as usize; let b = vm.str_bytes(s).to_vec(); for (k, v) in b.iter().enumerate() { vm.heap.w8(d, 8 + (o + k) as u32, *v); } Ok(0) });
     n.q("fillBytesUTF16", |vm, a| { let s = a.r(0); let d = a.r(1); let o = a.u(2) as usize; for k in 0..vm.str_len(s) as usize { vm.heap.w16(d, 8 + (o + k * 2) as u32, vm.str_at(s, k as u32)); } Ok(0) });
     n.q("getCharsNoCheck", |vm, a| {

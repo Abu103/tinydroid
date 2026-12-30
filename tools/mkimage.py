@@ -418,13 +418,16 @@ def main():
         return b if '<font ' in b else ''
     x = re.sub(r'<!--.*?-->', '', x, flags=re.S); x = re.sub(r'<family\b.*?</family>', fam, x, flags=re.S)
     names = set(re.findall(r'<family[^>]* name="([^"]+)"', x)); x = re.sub(r'\s*<alias [^>]*to="([^"]+)"[^>]*/>', lambda m: m.group(0) if m.group(1) in names else '', x)
-    open(P('system/etc/fonts.xml'), 'w').write(re.sub(r'\n\s*\n+', '\n', x))
+    x = re.sub(r'\n\s*\n+', '\n', x)
+    open(P('system/etc/fonts.xml'), 'w').write(x)
     fb = os.path.join(S, 'system/etc/font_fallback.xml')
     if os.path.exists(fb):
         y = open(fb).read()
         y = re.sub(r'<!--.*?-->', '', y, flags=re.S)
         y = re.sub(r'<family\b.*?</family>', fam, y, flags=re.S)
-        open(P('system/etc/font_fallback.xml'), 'w').write(re.sub(r'\n\s*\n+', '\n', y))
+    else:
+        y = x
+    open(P('system/etc/font_fallback.xml'), 'w').write(re.sub(r'\n\s*\n+', '\n', y))
     fallback = next((x for x in ('Roboto-Regular.ttf', 'GoogleSans-Regular.ttf', 'DroidSans.ttf') if os.path.exists(os.path.join(S, 'system/fonts', x))), None)
     for f in FONTS:
         src = os.path.join(S, 'system/fonts', f)
