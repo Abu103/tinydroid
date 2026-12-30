@@ -590,9 +590,9 @@ public abstract class Wm extends IWindowManager.Stub {
     }
     public boolean injectInputAfterTransactionsApplied(InputEvent e, int mode) { if (Probe.now != null) Probe.robot(); return inject(e, mode); }
     /** Does whoever sits there use fingers, or keys? What has the focus is only shown for the latter. */
-    boolean fingers = true;
+    boolean fingers = !Boot.tv();
     public void setInTouchMode(boolean on, int displayId) { fingers = on; }
-    public void setInTouchMode(boolean on) { fingers = on; }
+    public void setInTouchModeOnAllDisplays(boolean on) { fingers = on; }
     private boolean frozen;
     public void freezeRotation(int r, String pkg) { frozen = true; int k = r < 0 ? Sys.display()[4] : r; new Handler(Looper.getMainLooper()).post(() -> { user = k; Atm.get().follow(); }); }
     public void freezeRotation(int r) { freezeRotation(r, null); }

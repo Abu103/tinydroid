@@ -26,33 +26,6 @@ JARS = ["apex/com.android.art/javalib/" + j for j in ("core-oj.jar", "core-libar
         "apex/com.android.os.statsd/javalib/framework-statsd.jar", "apex/com.android.permission/javalib/framework-permission.jar", "apex/com.android.sdkext/javalib/framework-sdkextensions.jar",
         "apex/com.android.wifi/javalib/framework-wifi.jar", "apex/com.android.tethering/javalib/framework-tethering.jar"]
 
-def jars_for(S, api):
-    """Class path JARs present in the sysroot for the requested Android API."""
-    if str(api) != "37":
-        missing = [j for j in JARS if not os.path.exists(os.path.join(S, j))]
-        if missing: sys.exit("missing from sysroot: " + ", ".join(missing))
-        return list(JARS)
-    # Android 17: core-icu4j moved to com.android.i18n; ext/framework split into
-    # more jars and several framework pieces now live in APEX modules.
-    cand = ["apex/com.android.art/javalib/" + j for j in ("core-oj.jar", "core-libart.jar", "okhttp.jar", "bouncycastle.jar", "apache-xml.jar")] + \
-           ["apex/com.android.i18n/javalib/core-icu4j.jar"] + \
-           ["system/framework/" + j for j in ("ext.jar", "framework.jar", "telephony-common.jar", "voip-common.jar", "ims-common.jar",
-                                               "framework-graphics.jar", "framework-location.jar", "framework-ondeviceintelligence-platform.jar")] + \
-           ["apex/com.android.conscrypt/javalib/conscrypt.jar", "apex/com.android.media/javalib/updatable-media.jar"]
-    # Include framework jars from APEX modules (connectivity, wifi, tethering, etc.)
-    for mod in sorted(os.listdir(os.path.join(S, "apex"))):
-        jl = os.path.join(S, "apex", mod, "javalib")
-        if not os.path.isdir(jl): continue
-        for f in sorted(os.listdir(jl)):
-            if (f.startswith("framework-") or f == "conscrypt.jar") and f.endswith(".jar"):
-                cand.append(f"apex/{mod}/javalib/{f}")
-    # keep requested order, dedupe, skip missing
-    out = []
-    for j in cand:
-        if j not in out and os.path.exists(os.path.join(S, j)):
-            out.append(j)
-    return out
-
 def jars_for(S):
     """The platform JARs in a sysroot, including the ones that newer releases move to APEX modules."""
     if all(os.path.exists(os.path.join(S, j)) for j in JARS):

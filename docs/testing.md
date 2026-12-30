@@ -25,7 +25,7 @@ A program in `target/quick` and an image in `image/`, as [building.md](building.
 
 Tests with web pages also need Chromium or Chrome. The fonts are for the tests of Korean letters and of emoji: letters that the image lacks come from the computer, and other fonts put them together differently.
 
-A computer has one device ([usage.md](usage.md#one-device-per-computer)), and that holds for tests too. They run one after the other. In a development build, a device that a script starts waits until no other one runs, so two scripts at the same time take turns instead of failing. In a container they need the `/dev/full` of the computer (`docker run -v /dev/full:/dev/full`).
+A computer has one device ([usage.md](usage.md#one-device-per-computer)), and that holds for tests too. They run one after the other. In a development build, a device that a script starts waits until no other one runs, so two scripts at the same time take turns instead of failing. And it has to be a real computer: in a virtual machine, in WSL, in a container and under Wine no device starts. Whoever has none lets GitHub run the tests, with a draft pull request.
 
 The [rule about automation](usage.md#what-tinydroid-does-not-do-and-why) holds for tests as well. The apps in `tests/` are debuggable, so scripts can use them. A released app can be opened by a script, watched and measured, but not touched.
 
@@ -34,13 +34,16 @@ The [rule about automation](usage.md#what-tinydroid-does-not-do-and-why) holds f
 | Script | What it checks |
 |---|---|
 | `P=quick tests/suite.sh` | the runtime from the inside, by an app that calls it (`tests/suite`), then web pages, and an image that knows only English and Indonesian; `WEB=0` leaves those two out |
-| `P=quick tests/one.sh` | one device per computer: a second start, changes of the app while others try, a killed device, starts from other namespaces and from Docker, two tabs of a browser, and the Windows program under Wine if it is there |
+| `P=quick tests/one.sh` | one device per computer: a second start, changes of the app while others try, a killed device, starts from other namespaces, two tabs of a browser, and on GitHub the Windows program under Wine; none starts in Docker or in a virtual machine |
 | `tests/adb.sh target/quick/tinydroid image` | the real `adb` against the device |
 | `P=quick tests/split.sh` | apps that consist of several APKs, in all kinds of archives |
 | `tests/link.sh target/quick/tinydroid image` | an app that signs in through the browser of the computer |
-| `tests/stats.sh target/quick/tinydroid image` | statistics: the home screen says once that they are sent, nothing is written down or goes out before that or when they are off, then once a day, and only what [privacy.md](privacy.md) says; what is told about crashes of all kinds, and that apps cannot read it; with the Windows program under Wine if it is there |
+| `tests/stats.sh target/quick/tinydroid image` | statistics: the home screen says once that they are sent, nothing is written down or goes out before that or when they are off, then once a day, and only what [privacy.md](privacy.md) says; what is told about crashes of all kinds, and that apps cannot read it; on GitHub also with the Windows program under Wine |
 | `tests/away.sh target/quick/tinydroid image` | apps that go away, come back, or crash |
-| `tests/keys.sh target/quick/tinydroid image` | keys that stand for fingers and for other keys, also those of the pages in a browser, and of the Windows program under Wine if it is there |
+| `node tests/gamepad.js` | a standard gamepad in the browser, with simulated frames and no hardware (Node 18 or later) |
+| `tests/keys.sh target/quick/tinydroid image` | keys and gamepad buttons that stand for fingers and for other keys, also those of the pages in a browser, and on GitHub of the Windows program under Wine |
+| `tests/window.sh target/quick/tinydroid image` | the window on Linux, on a display that nobody sees: mouse, keyboard, full screen, another app, closing it, and how much memory it takes (needs `xvfb openbox xdotool x11-utils x11-apps`) |
+| `tests/tv.sh target/quick/tinydroid image` | a device that was started as a television, as an app with a page for it sees it |
 | `tests/restart.sh target/quick/tinydroid image` | an app that ends its process and starts itself again |
 | `P=quick tests/kill.sh 5` | what is on the disk after the process was killed |
 | `tests/full.sh`, as root | databases on a disk that is full |
@@ -59,6 +62,8 @@ The [rule about automation](usage.md#what-tinydroid-does-not-do-and-why) holds f
 | `cargo test --profile quick -p tinydroid-core -p tinydroid` | unit tests; with `TINYDROID_SYS=$PWD/image` also those that need fonts and ICU data from the image |
 
 `tests/suite.sh` takes more arguments for the program. `--prop debug.only=word,word` runs only the tests with these words in their names.
+
+The suite talks to `tests/server.py`. Two of its ports want a certificate from whoever comes. `tests/certs.py` makes the keys for that anew at each start, and the test app fetches them from the server: no key lies in the repository or in an app.
 
 ## The suite with other settings
 
@@ -105,7 +110,7 @@ A development build takes a script, and shows no window then:
 | `tap X Y`, `swipe X Y X2 Y2 MS`, `text WORDS`, `key 4` | a finger and a keyboard; the numbers of keys are those of `KeyEvent`: 4 is Back, 3 is Home |
 | `board 0 51`, `board 1 51` | a key goes down, or comes up, as at the window: it does what somebody has chosen for it in this app |
 | `app org.example.app` | open another app that is installed |
-| `shot FILE.png` | a picture of the screen |
+| `shot FILE.png` | a picture of the screen; a window that forbids pictures is black in it, and a line says so |
 | `views` | the tree of views |
 | `mem` | what is in memory, by kind |
 | `threads` | where every thread stands |
@@ -140,7 +145,7 @@ A mistake that was repaired gets a test that fails without the repair.
     tools/dev/winimage.sh
     tests/winsuite.sh
 
-This is the suite with the Windows program under Wine. It takes ten times as long as on Linux. "where text may be cut" fails there, because Wine has no emoji font. `TINYDROID_STRICT=1` makes files behave as they do beside a virus scanner: busy at first, and not to be deleted while they are mapped.
+This is the suite with the Windows program under Wine. It starts there on GitHub's computers only, so a workflow in your fork has to run this. It takes twice as long as on Linux, and two tests about web pages fail, because there is no browser under Wine. `TINYDROID_STRICT=1` makes files behave as they do beside a virus scanner: busy at first, and not to be deleted while they are mapped.
 
 On a real Windows, `Check.cmd` in the package tries all parts in two minutes, with the test apps of `tinydroid-v<version>-check.zip` unpacked beside it, and `TINYDROID_CHECK=rotate` only the part with a game that turns the screen. Wine is no replacement for that. Browsers, for example, do not run there; `tests/chrome-win` and `tests/webview2` are stand-ins that show whether we ask them for the right things.
 
@@ -154,30 +159,30 @@ These print numbers. Run them alone, and compare them with an older program on t
 
 | Script | What it measures |
 |---|---|
-| `tests/feed.sh [scene]` | a made-up feed in Views and in Compose: work for each picture, evenness, memory |
-| `tests/video.sh [scene]` | feeds with videos: lost pictures, sound, memory |
-| `tests/pictures.sh [kind]` | a list that moves while pictures are decoded |
-| `tests/busy.sh [scene]` | the main thread beside threads that are always busy |
-| `tests/slow.sh` | how long the main thread waits for slow files |
-| `tests/garbage.sh` | pauses of the garbage collector with 5, 15 and 30 MB of objects |
-| `tests/gallery.sh` | the media store with 2000 photos and 200 videos |
-| `tests/neon.sh [what]` | video decoders that apps bring along, and whether their pictures are right |
-| `tests/tables.sh` | tables about classes |
-| `tests/warm.sh` | the first touch after a start against the tenth |
-| `tests/smooth.sh` | lists in our own apps and on the home screen: how many frames come late |
-| `tests/memory.py`, `tests/startup.py` | memory, start times and disk writes of many apps, and `tests/memory-compare.py`, which compares two versions |
-| `tests/emulator.sh app.apk` | the same app in the emulator of Android Studio, for the table in [usage.md](usage.md#measurements); needs KVM and the Android SDK, and downloads 2 GB |
+| `tests/perf/feed.sh [scene]` | a made-up feed in Views and in Compose: work for each picture, evenness, memory |
+| `tests/perf/video.sh [scene]` | feeds with videos: lost pictures, sound, memory |
+| `tests/perf/pictures.sh [kind]` | a list that moves while pictures are decoded |
+| `tests/perf/busy.sh [scene]` | the main thread beside threads that are always busy |
+| `tests/perf/slow.sh` | how long the main thread waits for slow files |
+| `tests/perf/garbage.sh` | pauses of the garbage collector with 5, 15 and 30 MB of objects |
+| `tests/perf/gallery.sh` | the media store with 2000 photos and 200 videos |
+| `tests/perf/neon.sh [what]` | video decoders that apps bring along, and whether their pictures are right |
+| `tests/perf/tables.sh` | tables about classes |
+| `tests/perf/warm.sh` | the first touch after a start against the tenth |
+| `tests/perf/smooth.sh` | lists in our own apps and on the home screen: how many frames come late |
+| `tests/perf/memory.py`, `tests/perf/startup.py` | memory, start times and disk writes of many apps, and `tests/perf/memory-compare.py`, which compares two versions |
+| `tests/perf/emulator.sh app.apk` | the same app in the emulator of Android Studio, for the table in [usage.md](usage.md#measurements); needs KVM and the Android SDK, and downloads 2 GB |
 | `tools/limit.sh MB COMMAND` | whether something still runs with a hard limit that includes the pages of files; needs root and cgroup v1 |
 
 The first lines of each script say which scenes there are and what the numbers mean.
 
 For OpenGL without a graphics card, `TINYDROID_GL=gpu,direct,window,nodraw` leaves out the drawing and shows what everything else takes. `tools/gl/harness` runs our own renderer on scenes and recordings, and compares two versions of it.
 
-Memory is what this project is about. A change that takes more of it needs a reason, and `python3 tests/memory.py` before and after belongs into the pull request if it touches the runtime.
+Memory is what this project is about. A change that takes more of it needs a reason, and `python3 tests/perf/memory.py` before and after belongs into the pull request if it touches the runtime.
 
 ## Finding out why
 
-- Late pictures: build with `CARGO_PROFILE_QUICK_DEBUG=1`, run `tests/smooth.sh`, then `tools/dev/late.py` splits the time of each late picture into kinds such as packed pages, interpreted Java, classes and photos.
+- Late pictures: build with `CARGO_PROFILE_QUICK_DEBUG=1`, run `tests/perf/smooth.sh`, then `tools/dev/late.py` splits the time of each late picture into kinds such as packed pages, interpreted Java, classes and photos.
 - Time in general: `TINYDROID_CPU=/tmp/cpu.txt` with the script commands `cpu on` and `cpu off`, then `tools/dev/cpusym.py`.
 - Wrong results of translated Java: the variables in [architecture.md](architecture.md#the-translator) narrow it down to one instruction.
 - Wrong results of translated ARM64: try `--no-jit`. If that helps, `jit/test.rs` compares single instructions and random programs.
