@@ -365,9 +365,9 @@ public abstract class Am extends IActivityManager.Stub {
             return h;
         }
         ProviderInfo p = Pm.get().resolveContentProvider(auth, 0x80, 0);
-        if (p == null) return null;
+        if (p == null || !Store.ours(p.name)) return null;
         ContentProviderHolder h = new ContentProviderHolder(p);
-        if (Store.ours(p.name)) h.provider = Store.provider(auth);
+        h.provider = Store.provider(auth);
         h.noReleaseNeeded = true;
         return h;
     }
