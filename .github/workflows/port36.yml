@@ -37,6 +37,19 @@ jobs:
         with:
           name: port36-log
           path: out/boot.log
+      - name: package image
+        if: always()
+        run: tar -czf out/image36.tar.gz image
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: port36-image
+          path: out/image36.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: port36-bin
+          path: target/quick/tinydroid
       - uses: actions/upload-artifact@v4
         if: always()
         with:
