@@ -226,7 +226,7 @@ pub fn inet(vm: &mut Vm, host: Option<&str>, ip: &[u8]) -> Ref {
         let h = vm.heap.new_obj(hc);
         let b = vm.arr_bytes(ip);
         vm.set_field(h, "ipaddress", b as u64);
-        vm.set_field(h, "this$0", o as u64);
+        if vm.find_field(hc, b"this$0", None).is_some() { vm.set_field(h, "this$0", o as u64); }
         vm.set_field(o, "holder6", h as u64);
     }
     o

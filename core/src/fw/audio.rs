@@ -197,6 +197,9 @@ pub fn register(n: &mut Nats) {
     n.n("getPrimaryOutputFrameCount", |_, _| Ok(480));
     n.n("getMinSampleRate", |_, _| Ok(4000));
     n.n("getMaxSampleRate", |_, _| Ok(192000));
+    n.n("native_getMinSampleRate", |_, _| Ok(4000));
+    n.n("native_getMaxSampleRate", |_, _| Ok(192000));
+    n.n("native_getMaxChannelCount", |_, _| Ok(8));
     n.n("getOutputLatency", |_, _| Ok(20));
     // is something of this kind to be heard?
     n.n("isStreamActive", |vm, a| { let k = a.i(0) as usize; Ok(vm.ext.fw.audio.tracks.iter().any(|t| { let t = t.borrow(); t.kind == k && !t.dry && matches!(t.st, St::Playing | St::Draining) }) as u64) });

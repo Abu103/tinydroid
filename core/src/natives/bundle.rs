@@ -19,17 +19,23 @@ pub fn item(d: &'static [u8], name: &str) -> Option<&'static [u8]> {
 /// The files. The second one may be missing in an image: then every language but English and Indonesian is English.
 #[derive(Clone, Copy)]
 pub struct Data { first: &'static [u8], world: Option<&'static [u8]> }
+const ICU_DIR: &str = "/apex/com.android.i18n/etc/icu";
+fn map_icu(vm: &mut Vm, prefix: &str) -> Option<&'static [u8]> {
+    let names = vm.ext.files.list(ICU_DIR).ok()?;
+    let name = names.iter().find(|n| n.starts_with(prefix) && n.ends_with("l.dat"))?;
+    vm.ext.files.map_file(&format!("{ICU_DIR}/{name}"))
+}
 /// ICU's first data file
 pub fn icu(vm: &mut Vm) -> Option<&'static [u8]> {
     thread_local! { static DAT: std::cell::Cell<Option<&'static [u8]>> = const { std::cell::Cell::new(None) }; }
-    if DAT.get().is_none() { DAT.set(vm.ext.files.map_file("/apex/com.android.i18n/etc/icu/icudt66l.dat")); }
+    if DAT.get().is_none() { DAT.set(map_icu(vm, "icudt")); }
     DAT.get()
 }
 /// Both of them
 pub fn data(vm: &mut Vm) -> Option<Data> {
     thread_local! { static WORLD: std::cell::Cell<Option<Option<&'static [u8]>>> = const { std::cell::Cell::new(None) }; }
     let first = icu(vm)?;
-    if WORLD.get().is_none() { WORLD.set(Some(vm.ext.files.map_file("/apex/com.android.i18n/etc/icu/world66l.dat"))); }
+    if WORLD.get().is_none() { WORLD.set(Some(map_icu(vm, "world"))); }
     Some(Data { first, world: WORLD.get().flatten() })
 }
 impl Data {
