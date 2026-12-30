@@ -15,6 +15,7 @@ import java.util.List;
  * every time (`Install`), because an app must not bring in others on its own.
  */
 public abstract class Installer extends IPackageInstaller.Stub {
+        protected Installer(android.os.PermissionEnforcer e) { super(e); }
     private static Installer me;
     /** Sessions do not outlive the process of their store. */
     static final File DIR = new File("/data/system/install");
@@ -32,6 +33,7 @@ public abstract class Installer extends IPackageInstaller.Stub {
     private void each(Call c) { for (IPackageInstallerCallback k : calls) try { c.to(k); } catch (RemoteException e) { } }
 
     public abstract static class Session extends IPackageInstallerSession.Stub {
+        protected Session(android.os.PermissionEnforcer e) { super(e); }
         int id, open; PackageInstaller.SessionParams p; String owner, pkg; File dir; float told; boolean sealed; /* somebody has said yes: it goes to its place, and nobody takes it back any more */ boolean placing; IntentSender to; final long made = System.currentTimeMillis();
         /** What it brings, once it is complete: an APK, or a folder with the parts of an app */
         File apk;

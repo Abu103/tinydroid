@@ -12,6 +12,7 @@ import java.util.*;
 
 /** Channels for notifications stay with an app, as Android keeps them. The notifications themselves are there while the app is: a dot in the status bar, and a list below it (Shade). */
 public abstract class Notes extends INotificationManager.Stub {
+        protected Notes(android.os.PermissionEnforcer e) { super(e); }
     private ArrayMap<String, NotificationChannel> chans; private ArrayMap<String, NotificationChannelGroup> groups;
 
     private static File file() { return new File("/data/user_de/0/" + Pm.get().app.packageName, "channels"); }

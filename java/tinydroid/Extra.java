@@ -11,12 +11,14 @@ import android.telephony.CarrierConfigManager;
 final class Extra {
     /** Nobody counts what an app uses. The battery is not being charged, so nobody can say when it will be full. */
     public abstract static class Stats extends com.android.internal.app.IBatteryStats.Stub {
+        protected Stats(android.os.PermissionEnforcer e) { super(e); }
         public HealthStatsParceler takeUidSnapshot(int uid) { return new HealthStatsParceler(new HealthStatsWriter(UidHealthStats.CONSTANTS)); }
         public HealthStatsParceler[] takeUidSnapshots(int[] uids) { HealthStatsParceler[] r = new HealthStatsParceler[uids.length]; for (int i = 0; i < r.length; i++) r[i] = takeUidSnapshot(uids[i]); return r; }
         public long computeChargeTimeRemaining() { return -1; }
     }
     /** What an operator wants to have different: none does, so all is as Android begins with it. Apps look up single values at once, so there is always something to look in, if only an empty one. */
     public abstract static class Carrier extends com.android.internal.telephony.ICarrierConfigLoader.Stub {
+        protected Carrier(android.os.PermissionEnforcer e) { super(e); }
         public PersistableBundle getConfigForSubId(int sub, String pkg) { return getConfigForSubIdWithFeature(sub, pkg, null); }
         public PersistableBundle getConfigForSubIdWithFeature(int sub, String pkg, String feat) { return Pm.get().perm(android.Manifest.permission.READ_PHONE_STATE, pkg) == 0 ? CarrierConfigManager.getDefaultConfig() : new PersistableBundle(); }
     }

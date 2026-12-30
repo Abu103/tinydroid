@@ -24,6 +24,7 @@ import static tinydroid.Sys.tr;
 
 /** The package manager reads manifests straight from the APKs; there is no package database. */
 public abstract class Pm extends IPackageManager.Stub {
+        protected Pm(android.os.PermissionEnforcer e) { super(e); }
     private static Pm me;
     static Pm get() { if (me == null) me = Sys.implement(Pm.class); return me; }
 

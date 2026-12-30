@@ -61,6 +61,7 @@ final class Radio {
 
     /** The SIM card of the option --sim: a country, and neither number nor operator. */
     public abstract static class Card extends com.android.internal.telephony.ISub.Stub {
+        protected Card(android.os.PermissionEnforcer e) { super(e); }
         static boolean in() { return "READY".equals(SystemProperties.get("gsm.sim.state")); }
         private static int id() { return in() ? 1 : SubscriptionManager.INVALID_SUBSCRIPTION_ID; }
         private static List<SubscriptionInfo> all(String pkg) {

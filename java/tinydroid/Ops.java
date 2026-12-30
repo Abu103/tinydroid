@@ -13,6 +13,7 @@ import java.util.*;
 
 /** What an app may do beyond its permissions. The platform says what holds for everybody; `appops set` says otherwise about one app, and that stays. */
 public abstract class Ops extends IAppOpsService.Stub {
+        protected Ops(android.os.PermissionEnforcer e) { super(e); }
     static Ops get() { return (Ops) Services.get("appops"); }
     private static final File FILE = new File("/data/system/appops");
     /** "<package> <number>" to what somebody has chosen */

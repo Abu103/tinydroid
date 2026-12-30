@@ -16,6 +16,7 @@ import java.util.List;
 
 /** Activity manager for one app in one process: services, broadcasts and providers. */
 public abstract class Am extends IActivityManager.Stub {
+        protected Am(android.os.PermissionEnforcer e) { super(e); }
     private static Am me;
     static Am get() { if (me == null) me = Sys.implement(Am.class); return me; }
 

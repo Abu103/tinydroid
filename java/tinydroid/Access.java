@@ -17,6 +17,7 @@ import java.util.List;
  * disabilities here, so as long as no test asks, every app hears that it is off, and it costs nothing.
  */
 public abstract class Access extends IAccessibilityManager.Stub {
+        protected Access(android.os.PermissionEnforcer e) { super(e); }
     static Access get() { return (Access) Services.get("accessibility"); }
     /** A window that can be asked about what is in it */
     private static class Eye { int id; IWindow w; IAccessibilityInteractionConnection c; String pkg; }
@@ -144,6 +145,7 @@ public abstract class Access extends IAccessibilityManager.Stub {
 
     /** What a test can ask: each question goes on to the window that it is about. */
     public abstract static class Link extends IAccessibilityServiceConnection.Stub {
+        protected Link(android.os.PermissionEnforcer e) { super(e); }
         Access all;
         /** The window that a question or an action is about */
         private Eye eye(int id) { Probe.robot(); return all.eye(id); }

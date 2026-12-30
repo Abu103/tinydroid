@@ -65,6 +65,7 @@ public final class Misc {
         public void releaseVirtualDisplay(IVirtualDisplayCallback cb) { Boards.release(cb); }
     }
     public abstract static class Input extends IInputManager.Stub {
+        protected Input(android.os.PermissionEnforcer e) { super(e); }
         public int[] getInputDeviceIds() { return new int[] { -1, 1 }; }
         public void requestPointerCapture(IBinder window, int mode) { Wm.get().capture(window, mode != 0); }
         /** An app may send something to its own windows. Tests that run in it are not the app. */
@@ -143,10 +144,13 @@ public final class Misc {
         public NetworkRequest listenForNetwork(NetworkCapabilities c, Messenger m, IBinder b, int flags, String pkg, String tag, int displayId) { return ask(c, m, NetworkRequest.Type.LISTEN); }
     }
     /** Nobody saves data here, so an app may load what it likes in the background, too */
-    public abstract static class Policy extends INetworkPolicyManager.Stub { public int getRestrictBackgroundByCaller() { return ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED; } }
+    public abstract static class Policy extends INetworkPolicyManager.Stub {
+        protected Policy(android.os.PermissionEnforcer e) { super(e); } public int getRestrictBackgroundByCaller() { return ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED; } }
     /** Is the radio awake? Then this is a good moment to load something. */
-    public abstract static class Wires extends INetworkManagementService.Stub { public boolean isNetworkActive() { return online(); } }
+    public abstract static class Wires extends INetworkManagementService.Stub {
+        protected Wires(android.os.PermissionEnforcer e) { super(e); } public boolean isNetworkActive() { return online(); } }
     public abstract static class Clip extends IClipboard.Stub {
+        protected Clip(android.os.PermissionEnforcer e) { super(e); }
         /** Text goes into a file too: the app where it is pasted runs in another process. */
         private static final File F = new File("/data/system/clip");
         private ClipData d; private boolean known;
@@ -199,6 +203,7 @@ public final class Misc {
         }
     }
     public abstract static class Ime extends IInputMethodManager.Stub {
+        protected Ime(android.os.PermissionEnforcer e) { super(e); }
         static IRemoteInputConnection ic;
         static EditorInfo ei;
         static IBinder client;
@@ -253,6 +258,7 @@ public final class Misc {
         public boolean isSetWallpaperAllowed(String p) { return true; }
     }
     public abstract static class Storage extends IStorageManager.Stub {
+        protected Storage(android.os.PermissionEnforcer e) { super(e); }
         public StorageVolume[] getVolumeList(int uid, String pkg, int flags) {
             File f = new File("/storage/emulated/0");
             f.mkdirs();
@@ -301,6 +307,7 @@ public final class Misc {
         public ParceledListSlice getUriPermissions(String pkg, boolean in, boolean kept) { ArrayList<UriPermission> l = new ArrayList<>(); if (in) for (String s : read()) { String[] w = s.split(" ", 3); l.add(new UriPermission(Uri.parse(w[2]), Integer.parseInt(w[0]), Long.parseLong(w[1]))); } return new ParceledListSlice<>(l); }
     }
     public abstract static class Perm extends android.permission.IPermissionManager.Stub {
+        protected Perm(android.os.PermissionEnforcer e) { super(e); }
         public int checkPermission(String p, String pkg, String tag, int u) { return Pm.get().perm(p, pkg); }
         public boolean shouldShowRequestPermissionRationale(String p, String pkg, int user, int extra) { return Pm.get().app != null && pkg.equals(Pm.get().app.packageName) && Ask.explain(p); }
         public int checkUidPermission(int uid, String p, int user) { return Pm.get().checkUidPermission(p, uid); }
@@ -327,11 +334,13 @@ public final class Misc {
         public int getProperty(int id, BatteryProperty p) { p.setLong(id == BatteryManager.BATTERY_PROPERTY_CAPACITY ? 80 : id == BatteryManager.BATTERY_PROPERTY_STATUS ? BatteryManager.BATTERY_STATUS_DISCHARGING : 0); return 0; }
     }
     public abstract static class Idle extends IDeviceIdleController.Stub {
+        protected Idle(android.os.PermissionEnforcer e) { super(e); }
         public boolean isPowerSaveWhitelistApp(String p) { return Prefs.stays(p); }
         public boolean isPowerSaveWhitelistExceptIdleApp(String p) { return Prefs.stays(p); }
     }
     /** Alarms are delayed messages: there is no other process to wake. */
     public abstract static class Alarm extends IAlarmManager.Stub {
+        protected Alarm(android.os.PermissionEnforcer e) { super(e); }
         private class One implements Runnable {
             long at, every; boolean clock; PendingIntent op; IAlarmListener l; AlarmManager.AlarmClockInfo info;
             void later() { h.postDelayed(this, Math.max(0, at - (clock ? System.currentTimeMillis() : SystemClock.elapsedRealtime()))); }
@@ -359,6 +368,7 @@ public final class Misc {
     /** How many listen to the media store */
     static int gallery;
     public abstract static class Content extends IContentService.Stub {
+        protected Content(android.os.PermissionEnforcer e) { super(e); }
         // keeping accounts up to date: Sync
         public boolean getMasterSyncAutomatically() { return Sync.get().master(); }
         public boolean getMasterSyncAutomaticallyAsUser(int user) { return Sync.get().master(); }

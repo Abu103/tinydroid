@@ -12,6 +12,7 @@ import static tinydroid.Sys.tr;
 
 /** How loud each kind of sound is, and who in the app has the word. The numbers lie in a file that the mixer reads as well (core/src/fw/audio.rs): they stay when another app comes. */
 public abstract class Loud extends IAudioService.Stub {
+        protected Loud(android.os.PermissionEnforcer e) { super(e); }
     private static final File FILE = new File("/data/system/volume");
     /** Steps of each kind: calls, system, bell, music, alarm, notifications, Bluetooth calls, enforced, tones, speech, accessibility, assistant */
     private static final int[] MOST = { 5, 7, 7, 15, 7, 7, 15, 7, 15, 15, 15, 15 };

@@ -13,6 +13,7 @@ import static tinydroid.Sys.tr;
 
 /** Window manager: a list of windows, front last, in one process. */
 public abstract class Wm extends IWindowManager.Stub {
+        protected Wm(android.os.PermissionEnforcer e) { super(e); }
     private static Wm me;
     static Wm get() { if (me == null) me = Sys.implement(Wm.class); return me; }
 

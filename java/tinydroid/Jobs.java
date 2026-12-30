@@ -15,6 +15,7 @@ import java.util.ArrayList;
  * when somebody leaves the app is written down, and what is due by then begins when the app is opened again.
  */
 public abstract class Jobs extends IJobScheduler.Stub {
+        protected Jobs(android.os.PermissionEnforcer e) { super(e); }
     private static final File DIR = new File("/data/system/jobs");
     /** So many at a time */
     private static final int MOST = 3;

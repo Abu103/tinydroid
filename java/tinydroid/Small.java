@@ -22,6 +22,7 @@ import java.util.*;
 /** Services that have hardware behind them on some phones; here they say that there is none. */
 final class Small {
     public abstract static class Auth extends IAuthService.Stub {
+        protected Auth(android.os.PermissionEnforcer e) { super(e); }
         public int canAuthenticate(String pkg, int user, int kinds, int extra) { return BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE; }
         /** Whoever asks for a finger all the same hears it, too, instead of waiting for ever. */
         public long authenticate(IBinder token, long session, int user, IBiometricServiceReceiver r, String pkg, android.hardware.biometrics.PromptInfo info) throws RemoteException { r.onError(0, BiometricConstants.BIOMETRIC_ERROR_HW_NOT_PRESENT, 0); return 0L; }
@@ -38,6 +39,7 @@ final class Small {
     }
     /** Files are not sealed by the kernel (fs-verity) */
     public abstract static class Whole extends android.security.IFileIntegrityService.Stub {
+        protected Whole(android.os.PermissionEnforcer e) { super(e); }
         public boolean isApkVeritySupported() { return false; }
         public boolean isAppSourceCertificateTrusted(byte[] c, String pkg) { return false; }
     }
@@ -49,6 +51,7 @@ final class Small {
     }
     /** Nothing here can shake: whoever asks about effects gets an answer for each */
     public abstract static class Shake extends IVibratorManagerService.Stub {
+        protected Shake(android.os.PermissionEnforcer e) { super(e); }
         public int getCapabilities() { return 0; }
         public int[] getVibratorIds() { return new int[0]; }
         public VibratorInfo getVibratorInfo(int id) { return null; }
@@ -79,6 +82,7 @@ final class Small {
     }
     /** An ordinary device, dark or light as the app sees it. */
     public abstract static class Modes extends IUiModeManager.Stub {
+        protected Modes(android.os.PermissionEnforcer e) { super(e); }
         public int getCurrentModeType(int displayId) { return Configuration.UI_MODE_TYPE_NORMAL; }
         public int getNightMode(int displayId) { return Boot.config().isNightModeActive() ? UiModeManager.MODE_NIGHT_YES : UiModeManager.MODE_NIGHT_NO; }
     }
@@ -105,6 +109,7 @@ final class Small {
     }
     /** The app that runs is in use. */
     public abstract static class Usage extends IUsageStatsManager.Stub {
+        protected Usage(android.os.PermissionEnforcer e) { super(e); }
         public int getAppStandbyBucket(String pkg, String who, int user) { return UsageStatsManager.STANDBY_BUCKET_ACTIVE; }
     }
 
