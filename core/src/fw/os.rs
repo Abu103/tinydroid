@@ -540,6 +540,26 @@ pub fn register(n: &mut Nats) {
     n.n("uptimeMillis", |vm, _| Ok(vm.host.now() / 1_000_000));
     n.n("uptimeNanos", |vm, _| Ok(vm.host.now()));
     n.n("elapsedRealtime", |vm, _| Ok(vm.host.now() / 1_000_000));
+    for cls in ["Landroid/os/PerfettoTrace;", "Landroid/os/PerfettoTrace$Category;", "Landroid/os/PerfettoTrackEventExtra;", "Landroid/os/PerfettoTrackEventExtra$Flow;", "Landroid/os/PerfettoTrackEventExtra$NamedTrack;", "Landroid/os/PerfettoTrackEventExtra$CounterTrack;", "Landroid/os/PerfettoTrackEventExtra$CounterInt64;", "Landroid/os/PerfettoTrackEventExtra$CounterDouble;", "Landroid/os/PerfettoTrackEventExtra$ArgInt64;", "Landroid/os/PerfettoTrackEventExtra$ArgBool;", "Landroid/os/PerfettoTrackEventExtra$ArgDouble;", "Landroid/os/PerfettoTrackEventExtra$ArgString;"] {
+        n.class(cls);
+        n.n("native_init", |_, _| Ok(1));
+        n.n("native_delete", |_, _| Ok(0));
+        n.n("native_get_extra_ptr", |_, _| Ok(0));
+        n.n("native_register", |_, _| Ok(0));
+        n.n("native_unregister", |_, _| Ok(0));
+        n.n("native_is_enabled", |_, _| Ok(0));
+        n.n("native_emit", |_, _| Ok(0));
+        n.n("native_add_arg", |_, _| Ok(0));
+        n.n("native_clear_args", |_, _| Ok(0));
+        n.n("native_set_value", |_, _| Ok(0));
+        n.n("native_set_process_flow", |_, _| Ok(0));
+        n.n("native_set_process_terminating_flow", |_, _| Ok(0));
+        n.n("native_get_process_track_uuid", |_, _| Ok(0));
+        n.n("native_get_thread_track_uuid", |_, _| Ok(0));
+        n.n("native_activate_trigger", |_, _| Ok(0));
+        n.n("native_start_session", |_, _| Ok(1));
+        n.n("native_stop_session", |_, _| Ok(0));
+    }
     n.n("elapsedRealtimeNanos", |vm, _| Ok(vm.host.now()));
     fn busy(vm: &Vm) -> u64 { vm.t().ns + vm.host.now().saturating_sub(vm.since) }
     n.n("currentThreadTimeMillis", |vm, _| Ok(busy(vm) / 1_000_000));
