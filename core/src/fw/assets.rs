@@ -310,6 +310,7 @@ pub fn register(n: &mut Nats) {
 
     n.class("Landroid/content/res/AssetManager;");
     n.n("nativeCreateIdmapsForStaticOverlaysTargetingAndroid", |_, _| Ok(0));
+    n.n("nativeGetParentThemeIdentifier", |_, _| Ok(0));
     n.n("nativeCreate", |_, _| Ok(crate::handle(AssetManagerHandle::new())));
     n.n("nativeDestroy", |_, a| { if a.j(0) != 0 { unsafe { drop(Box::from_raw(a.j(0) as usize as *mut AssetManagerHandle)) } } Ok(0) });
     n.n("nativeSetApkAssets", |vm, a| {

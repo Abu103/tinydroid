@@ -540,6 +540,7 @@ pub fn register(n: &mut Nats) {
     n.n("uptimeMillis", |vm, _| Ok(vm.host.now() / 1_000_000));
     n.n("uptimeNanos", |vm, _| Ok(vm.host.now()));
     n.n("elapsedRealtime", |vm, _| Ok(vm.host.now() / 1_000_000));
+    n.n("elapsedRealtimeNanos", |vm, _| Ok(vm.host.now()));
     for cls in ["Landroid/os/PerfettoTrace;", "Landroid/os/PerfettoTrace$Category;", "Landroid/os/PerfettoTrackEventExtra;", "Landroid/os/PerfettoTrackEventExtra$Flow;", "Landroid/os/PerfettoTrackEventExtra$NamedTrack;", "Landroid/os/PerfettoTrackEventExtra$CounterTrack;", "Landroid/os/PerfettoTrackEventExtra$CounterInt64;", "Landroid/os/PerfettoTrackEventExtra$CounterDouble;", "Landroid/os/PerfettoTrackEventExtra$ArgInt64;", "Landroid/os/PerfettoTrackEventExtra$ArgBool;", "Landroid/os/PerfettoTrackEventExtra$ArgDouble;", "Landroid/os/PerfettoTrackEventExtra$ArgString;"] {
         n.class(cls);
         n.n("native_init", |_, _| Ok(1));
@@ -652,6 +653,7 @@ pub fn register(n: &mut Nats) {
     n.n("getCallingPid", |vm, _| Ok(vm.pid() as u64));
     n.n("getCallingUid", |vm, _| { let t = vm.t().id; Ok(vm.ext.fw.callers.iter().find(|x| x.0 == t).map_or(vm.ext.uid(), |x| x.1 as _) as u64) });
     n.n("isHandlingTransaction", |_, _| Ok(0));
+    n.n("isDirectlyHandlingTransactionNative", |_, _| Ok(0));
     // (not null, and where it is at home)
     n.n("getNativeBBinderHolder", |vm, _| Ok(vm.t().realm as u64 + 1));
     n.n("getFinalizer", |_, _| Ok(0));

@@ -493,6 +493,7 @@ pub fn register(n: &mut Nats) {
     n.n("nInitRaster", |_, a| Ok(crate::handle(Cv::on(if a.j(0) == 0 { None } else { Some(bmp(a.j(0)).clone()) }))));
     n.n("nSetBitmap", |_, a| { cv(a.j(0)).set(if a.j(2) == 0 { None } else { Some(bmp(a.j(2)).clone()) }); Ok(0) });
     for s in ["nFreeCaches", "nFreeTextLayoutCaches", "nSetCompatibilityVersion"] { n.n(s, |_, _| Ok(0)); }
+    n.n("nIsHighContrastText", |_, _| Ok(0));
     n.n("nIsOpaque", |_, a| Ok(cv(a.j(0)).bmp.as_ref().map_or(false, |b| b.opaque.get()) as u64));
     n.n("nGetWidth", |_, a| Ok(cv(a.j(0)).w as u64));
     n.n("nGetHeight", |_, a| Ok(cv(a.j(0)).h as u64));
@@ -540,6 +541,7 @@ pub fn register(n: &mut Nats) {
     n.n("nResetDisplayListCanvas", |_, a| { *cv(a.j(0)) = Cv::recorder(a.i(4), a.i(5)); Ok(0) });
     n.n("nGetMaximumTextureWidth", |_, _| Ok(4096));
     n.n("nGetMaximumTextureHeight", |_, _| Ok(4096));
+    n.n("nEnableZ", |_, _| Ok(0));
     n.n("nFinishRecording", |vm, a| {
         let mut v = cv(a.j(0)).rec.replace(vec![]).unwrap_or_default();
         v.shrink_to_fit();
@@ -666,6 +668,7 @@ pub fn register(n: &mut Nats) {
     n.class("Landroid/graphics/Matrix$ExtraNatives;");
     n.n("nCreate", |_, a| Ok(crate::handle(omx(a.j(0)))));
     n.n("nGetNativeFinalizer", |_, _| Ok(crate::finalizer::<Matrix>()));
+    n.class("Landroid/graphics/Matrix;");
     n.n("nIsIdentity", |_, a| Ok((*mx(a.j(0)) == Matrix::ID) as u64));
     n.n("nIsAffine", |_, a| { let m = mx(a.j(0)).0; Ok((m[6] == 0. && m[7] == 0. && m[8] == 1.) as u64) });
     n.n("nRectStaysRect", |_, a| Ok(mx(a.j(0)).rect_to_rect() as u64));
@@ -811,6 +814,7 @@ pub fn register(n: &mut Nats) {
         new_bitmap(vm, b, -1, None, a.z(6))
     });
     n.n("nativeGetNativeFinalizer", |_, _| Ok(crate::finalizer::<Rc<Bmp>>()));
+    n.n("nativeSetGainmap", |_, _| Ok(0));
     n.n("nativeCopy", |vm, a| { let s = bmp(a.j(0)); let b = convert(s, if a.i(2) == 7 && s.fmt == Fmt::F16 { Fmt::F16 } else { fmt_of(a.i(2)) }); b.hard.set(a.i(2) == 7); if s.lean.get() { like(vm, &b); } b.gen.set(vm.next_seq as u32); vm.next_seq += 1; new_bitmap(vm, b, -1, None, a.z(3)) });
     n.n("nativeCopyPreserveInternalConfig", |vm, a| { let s = bmp(a.j(0)); let b = convert(s, s.fmt); b.lean.set(s.lean.get()); new_bitmap(vm, b, -1, None, false) });
     n.n("nativeRecycle", |_, a| { let b = bmp(a.j(0)); if Rc::strong_count(b) == 1 { b.px.free(); } Ok(0) });
@@ -946,7 +950,7 @@ pub fn register(n: &mut Nats) {
     n.n("nGetUniqueId", |_, a| Ok(nd(a).id));
     n.n("nSetDisplayList", |vm, a| { let mut n = nd(a); n.valid = a.j(2) != 0; let ops = if n.valid { *unsafe { Box::from_raw(a.j(2) as usize as *mut Vec<Op>) } } else { vec![] }; crate::gfx::damage::replaced(&mut n, Rc::new(ops), vm.ext.fw.screen.round); Ok(0) });
     n.n("nIsValid", |_, a| Ok(nd(a).valid as u64));
-    for s in ["nOutput", "nRequestPositionUpdates", "nSetProjectBackwards", "nSetProjectionReceiver", "nSetUsageHint"] { n.n(s, |_, _| Ok(0)); }
+    for s in ["nOutput", "nRequestPositionUpdates", "nSetProjectBackwards", "nSetProjectionReceiver", "nSetUsageHint", "nClearStretch", "nDiscardDisplayList", "nForceEndAnimators"] { n.n(s, |_, _| Ok(0)); }
     n.n("nGetUsageSize", |_, a| Ok(std::mem::size_of::<Node>() as u64 + nd(a).ops.len() as u64 * 64));
     n.n("nGetAllocatedSize", |_, a| Ok(std::mem::size_of::<Node>() as u64 + nd(a).ops.len() as u64 * 64));
     macro_rules! prop { ($g:expr, $s:expr, $f:ident, F) => { n.n($g, |_, a| Ok(nd(a).$f.to_bits() as u64)); n.n($s, |_, a| { let mut n = nd(a); let v = a.f(2); let c = n.$f != v; n.$f = v; Ok(c as u64) }); };
