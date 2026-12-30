@@ -2,6 +2,7 @@ package tinydroid;
 
 import android.content.*;
 import android.content.pm.*;
+import android.database.*;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.system.*;
@@ -149,7 +150,7 @@ public final class Store {
     // ---- the providers of the system exist once somebody asks for them ----
     private static final HashMap<String, ContentProvider> live = new HashMap<>();
     static ProviderInfo info(String auth) {
-        String n = People.AUTH.equals(auth) ? "tinydroid.People" : Dates.AUTH.equals(auth) ? "tinydroid.Dates" : Calls.AUTH.equals(auth) || Calls.BLOCKED.equals(auth) ? "tinydroid.Calls" : Texts.SMS.equals(auth) || Texts.MMS.equals(auth) || Texts.BOTH.equals(auth) ? "tinydroid.Texts" : "user_dictionary".equals(auth) ? "tinydroid.Words" : DOCS.equals(auth) ? "tinydroid.Docs" : MEDIA.equals(auth) ? "tinydroid.Media" : LOADS.equals(auth) ? "tinydroid.Loads" : auth != null && auth.endsWith(".gsf.gservices") ? "tinydroid.Loads" : null;
+        String n = People.AUTH.equals(auth) ? "tinydroid.People" : Dates.AUTH.equals(auth) ? "tinydroid.Dates" : Calls.AUTH.equals(auth) || Calls.BLOCKED.equals(auth) ? "tinydroid.Calls" : Texts.SMS.equals(auth) || Texts.MMS.equals(auth) || Texts.BOTH.equals(auth) ? "tinydroid.Texts" : "user_dictionary".equals(auth) ? "tinydroid.Words" : DOCS.equals(auth) ? "tinydroid.Docs" : MEDIA.equals(auth) ? "tinydroid.Media" : LOADS.equals(auth) ? "tinydroid.Loads" : auth != null && auth.endsWith(".gsf.gservices") ? "tinydroid.Gservices" : null;
         if (n == null) return null;
         ProviderInfo p = new ProviderInfo();
         p.authority = auth; p.name = n; p.packageName = "android"; p.processName = "android"; p.exported = p.grantUriPermissions = p.enabled = true;
@@ -166,7 +167,7 @@ public final class Store {
         if (auth.equals(Texts.SMS) || auth.equals(Texts.MMS)) auth = Texts.BOTH;
         ContentProvider p = live.get(auth);
         if (p == null) {
-            p = auth.equals(People.AUTH) ? new People() : auth.equals(Dates.AUTH) ? new Dates() : auth.equals(Calls.AUTH) || auth.equals(Calls.BLOCKED) ? new Calls(auth.equals(Calls.BLOCKED)) : auth.equals(Texts.BOTH) ? new Texts() : auth.equals("user_dictionary") ? new Words() : auth.equals(DOCS) ? new Docs() : auth.equals(MEDIA) ? new Media() : new Loads();
+            p = auth != null && auth.endsWith(".gsf.gservices") ? new Gservices() : auth.equals(People.AUTH) ? new People() : auth.equals(Dates.AUTH) ? new Dates() : auth.equals(Calls.AUTH) || auth.equals(Calls.BLOCKED) ? new Calls(auth.equals(Calls.BLOCKED)) : auth.equals(Texts.BOTH) ? new Texts() : auth.equals("user_dictionary") ? new Words() : auth.equals(DOCS) ? new Docs() : auth.equals(MEDIA) ? new Media() : new Loads();
             ProviderInfo i = info(auth);
             if (auth.equals(Texts.BOTH)) i.authority = Texts.BOTH + ";" + Texts.SMS + ";" + Texts.MMS;
             p.attachInfo(Boot.thread.getSystemContext(), i);
@@ -240,4 +241,14 @@ public final class Store {
         return android.text.format.DateUtils.isToday(ms) ? tr("today {0}", android.text.format.DateFormat.getTimeFormat(c).format(d)) : android.text.format.DateFormat.getMediumDateFormat(c).format(d);
     }
     static void toast(String t) { Sys.host("toast 3500 " + t); }
+
+    /** MicroG and Google Play services answer its gservices prefix queries; here there are no overrides. */
+    static final class Gservices extends ContentProvider {
+        @Override public boolean onCreate() { return true; }
+        @Override public Cursor query(Uri u, String[] p, String s, String[] a, String o) { return new MatrixCursor(p == null || p.length == 0 ? new String[] { "name", "value" } : p); }
+        @Override public String getType(Uri u) { return null; }
+        @Override public Uri insert(Uri u, ContentValues v) { return null; }
+        @Override public int delete(Uri u, String s, String[] a) { return 0; }
+        @Override public int update(Uri u, ContentValues v, String s, String[] a) { return 0; }
+    }
 }
