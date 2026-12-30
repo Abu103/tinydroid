@@ -301,6 +301,8 @@ pub fn register(n: &mut Nats) {
 
     // ---- typefaces ----
     n.class("Landroid/graphics/Typeface;");
+    for s in ["nativeWarmUpCache", "nativeRegisterLocaleList", "nativeForceSetStaticFinalField"] { n.n(s, |_, _| Ok(0)); }
+    n.n("nativeIsVariationInstance", |_, _| Ok(0));
     n.n("nativeCreateFromArray", |vm, a| {
         let mut fams: Vec<Rc<Family>> = (0..vm.heap.len(a.r(0))).map(|i| unsafe { &*(vm.heap.r64(a.r(0), 8 + i * 8) as usize as *const Rc<Family>) }.clone()).collect();
         fams.retain(|f| !f.fonts.is_empty());

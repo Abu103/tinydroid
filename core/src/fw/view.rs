@@ -895,6 +895,8 @@ pub fn register(n: &mut Nats) {
     n.n("nSetSurface", |vm, a| { let p = px(a.j(0)); unref_root(p); let h = native_of(vm, a.r(2), "mNativeObject"); p.surf = if h == 0 { None } else { Some(sf(h).clone()) }; Ok(0) });
     n.n("nSetSurfaceControl", |_, a| { let p = px(a.j(0)); unref_root(p); let h = a.j(2); p.surf = if h == 0 { None } else { Some(sf(h).clone()) }; Ok(0) });
     n.n("nSetBLASTBufferQueue", |_, _| Ok(0));
+    for s in ["nInitDisplayInfo", "preInitBufferAllocator", "nSetIsHighEndGfx", "nSetIsLowRam", "nSetIsSystemOrPersistent", "nSetRtAnimationsEnabled", "nSetDisplayDensityDpi"] { n.n(s, |_, _| Ok(0)); }
+    n.n("isWebViewOverlaysEnabled", |_, _| Ok(0));
     n.class("Landroid/graphics/BLASTBufferQueue;");
     struct Bbq { sc: i64 }
     fn bbq(h: i64) -> &'static mut Bbq { unsafe { &mut *(h as usize as *mut Bbq) } }

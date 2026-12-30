@@ -131,7 +131,10 @@ pub fn register(n: &mut Nats) {
     n.n("fullFence", |_, _| Ok(0));
     n.n("compareAndSetInt", |vm, a| { let (o, f) = (a.r(1), a.j(2) as u32); if vm.heap.r32(o, f) == a.u(4) { vm.heap.w32(o, f, a.u(5)); Ok(1) } else { Ok(0) } });
     n.n("compareAndSetLong", |vm, a| { let (o, f) = (a.r(1), a.j(2) as u32); if vm.heap.r64(o, f) == a.j(4) as u64 { vm.heap.w64(o, f, a.j(6) as u64); Ok(1) } else { Ok(0) } });
+    n.n("compareAndSwapLong", |vm, a| { let (o, f) = (a.r(1), a.j(2) as u32); if vm.heap.r64(o, f) == a.j(4) as u64 { vm.heap.w64(o, f, a.j(6) as u64); Ok(1) } else { Ok(0) } });
+    n.n("compareAndSwapInt", |vm, a| { let (o, f) = (a.r(1), a.j(2) as u32); if vm.heap.r32(o, f) == a.u(4) { vm.heap.w32(o, f, a.u(5)); Ok(1) } else { Ok(0) } });
     n.n("compareAndSetReference", |vm, a| { let (o, f) = (a.r(1), a.j(2) as u32); if vm.heap.r32(o, f) == a.u(4) { vm.heap.wany(o, f, a.u(5)); Ok(1) } else { Ok(0) } });
+    n.n("compareAndSwapReference", |vm, a| { let (o, f) = (a.r(1), a.j(2) as u32); if vm.heap.r32(o, f) == a.u(4) { vm.heap.wany(o, f, a.u(5)); Ok(1) } else { Ok(0) } });
     n.n("compareAndExchangeInt", |vm, a| { let (o, f) = (a.r(1), a.j(2) as u32); let old = vm.heap.r32(o, f); if old == a.u(4) { vm.heap.w32(o, f, a.u(5)); } Ok(old as u64) });
     n.n("compareAndExchangeLong", |vm, a| { let (o, f) = (a.r(1), a.j(2) as u32); let old = vm.heap.r64(o, f); if old == a.j(4) as u64 { vm.heap.w64(o, f, a.j(6) as u64); } Ok(old) });
     n.n("compareAndExchangeReference", |vm, a| { let (o, f) = (a.r(1), a.j(2) as u32); let old = vm.heap.r32(o, f); if old == a.u(4) { vm.heap.wany(o, f, a.u(5)); } Ok(old as u64) });

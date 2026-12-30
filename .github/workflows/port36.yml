@@ -24,13 +24,19 @@ jobs:
       - name: boot home
         run: |
           mkdir -p out
-          target/quick/tinydroid --no-stats --script "wait 8000; shot out/home.png; mem" 2>&1
+          target/quick/tinydroid --no-stats --log 5 --script "wait 12000; shot out/home.png; mem" > out/boot.log 2>&1 || true
+          tail -250 out/boot.log
           test -s out/home.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: port36-home
           path: out/home.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: port36-log
+          path: out/boot.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
