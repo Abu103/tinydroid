@@ -765,14 +765,16 @@ pub fn register(n: &mut Nats) {
         let s = if s.chars().next().map_or(true, |c| c.is_ascii_digit()) { "" } else { s };
         Ok(vm.str_new(s) as u64)
     });
-    n.n("ensureExtDataPresent0", |vm, a| {
+    let ext_data = |vm: &mut Vm, a: A| -> NRes {
         let c = vm.boot("Ldalvik/system/ClassExt;");
         let t = vm.t();
         vm.ensure_init(t, c)?;
         let o = vm.heap.new_obj(c);
         if a.r(0) != 0 { vm.set_field(a.r(0), "extData", o as u64); }
         Ok(o as u64)
-    });
+    };
+    n.n("ensureExtDataPresent0", ext_data);
+    n.n("ensureExtDataPresent", ext_data);
     n.class("Landroid/os/Trace;");
     n.n("nativeIsTagEnabled", |_, _| Ok(0));
     n.class("Landroid/content/res/XmlBlock;");

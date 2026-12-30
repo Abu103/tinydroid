@@ -25,6 +25,7 @@ jobs:
         run: |
           mkdir -p out
           target/quick/tinydroid --no-stats --script "wait 8000; shot out/home.png; mem" 2>&1 | tail -20
+          test -s out/home.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
