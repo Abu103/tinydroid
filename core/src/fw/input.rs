@@ -286,7 +286,7 @@ pub fn register(n: &mut Nats) {
         let id = if c == 0 { 0 } else { vm.get_field(c, "mPtr") as usize };
         if id == 0 || id > vm.ext.fw.chans.len() { return 0; }
         let w = vm.globals[vm.ext.fw.chans[id - 1] as usize];
-        if w != 0 { let n = vm.cls(vm.heap.class_of(w)).name(); vm.log(2, "ear", &format!("chan {id} recv class {} ref {w} referent_off {}", String::from_utf8_lossy(&n), vm.heap.referent_off)); }
+        if w != 0 { let n = vm.cls(vm.heap.class_of(w)).name(); vm.log(2, "ear", &format!("chan {id} recv class {} ref {w} referent_off {}", n, vm.heap.referent_off)); }
         w
     }
     n.n("channel", |vm, a| Ok(if a.r(0) == 0 { 0 } else { vm.get_field(a.r(0), "mPtr") }));
