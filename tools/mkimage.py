@@ -226,6 +226,56 @@ def drawables(d):
         p += u32(d, p + 4)
     return pool, o, keys, names, files, last
 
+def axml_strings(d, o):
+    hs, n, strs = u16(d, o + 2), u32(d, o + 8), u32(d, o + 20)
+    utf8 = u32(d, o + 16) & 0x100
+    out = []
+    for k in range(n):
+        p = o + strs + u32(d, o + hs + k * 4)
+        if utf8:
+            q = p + (1 + (d[p] >> 7))
+            ln = d[q]; q += 1
+            if ln & 0x80: ln = (ln & 0x7f) << 8 | d[q]; q += 1
+            out.append(bytes(d[q:q + ln]).decode('utf8', 'replace'))
+        else:
+            q = p; ln = u16(d, q); q += 2
+            if ln & 0x8000: ln = (ln & 0x7fff) << 16 | u16(d, q); q += 2
+            out.append(bytes(d[q:q + ln * 2]).decode('utf-16le', 'replace'))
+    return out
+
+def fix_permission_manifest(d):
+    """Android 16 gives some permissions flags on a base this PackageParser does not know.
+    Say signature for those bases; this image does not enforce protection levels anyway."""
+    if len(d) < 8 or u16(d, 0) != 3: return d
+    d = bytearray(d); strings = []; changed = 0; pos = 8
+    while pos < len(d):
+        typ, hs, sz = struct.unpack_from('<HHI', d, pos)
+        if typ == 1: strings = axml_strings(d, pos)
+        elif typ == 0x102:
+            name = strings[u32(d, pos + 20)]
+            if name == 'permission':
+                _, _, astart, asize, acount = struct.unpack_from('<IIHHH', d, pos + 16)
+                for a in range(acount):
+                    ao = pos + 16 + astart + a * asize
+                    if strings[u32(d, ao + 4)] == 'protectionLevel' and d[ao + 15] in (0x10, 0x11):
+                        level = u32(d, ao + 16)
+                        if level == 3: level = 0x12
+                        if level & 0x8000 and not level & 0x10: level &= ~0x8000
+                        if (level & ~0xf) and not (level & 0x1000) and not (level & 0x2000) and (level & 0xf) != 2:
+                            struct.pack_into('<I', d, ao + 16, (level & ~0xf) | 2); changed += 1
+        pos += sz
+    return bytes(d) if changed else d
+
+def fix_framework_manifest(path):
+    z = zipfile.ZipFile(path)
+    old = z.read('AndroidManifest.xml'); new = fix_permission_manifest(old)
+    if new == old: z.close(); return
+    tmp = path + '.tmp'
+    with zipfile.ZipFile(tmp, 'w') as o:
+        for i in z.infolist(): o.writestr(i, new if i.filename == 'AndroidManifest.xml' else z.read(i.filename))
+    z.close(); os.replace(tmp, path)
+    print(f'  {os.path.basename(path)}: Android 16 permissions accepted')
+
 def mend_apk(path, sdk, density=320):
     """An image that was made before each picture was looked at alone lacks those that exist in other densities only. The numbers are there and lead to nothing: an app falls
     when a theme names one. The library that apps are compiled with (android.jar) has the pictures; which number is whose follows from the order of the names."""
@@ -382,7 +432,7 @@ def main():
                 if n.endswith('.dex') or n.endswith('/') or n.startswith('META-INF/MANIFEST') or '/geocoding/' in n or n in seen: continue
                 seen.add(n); o.writestr(zipfile.ZipInfo(n, (2009, 1, 1, 0, 0, 0)), z.read(n), zipfile.ZIP_DEFLATED)
         print(f'  {len(seen)} resources of the class path')
-    print('resources'); shutil.copy2(os.path.join(S, 'system/framework/framework-res.apk'), P('system/framework/framework-res.apk'))
+    print('resources'); shutil.copy2(os.path.join(S, 'system/framework/framework-res.apk'), P('system/framework/framework-res.apk')); fix_framework_manifest(P('system/framework/framework-res.apk'))
     f = icu_file(S); rel = os.path.relpath(f, S); os.makedirs(os.path.dirname(P(rel)), exist_ok=True); prune_icu(f, P(rel), loc); world_icu(out, S)
     print('fonts'); x = open(os.path.join(S, 'system/etc/fonts.xml')).read()
     def fam(m):
