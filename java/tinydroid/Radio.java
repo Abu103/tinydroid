@@ -111,6 +111,8 @@ final class Radio {
         public long getTotalStats(int type) { return of(type); }
         public long getUidStats(int uid, int type) { return uid == Pm.UID ? of(type) : TrafficStats.UNSUPPORTED; }
         public long getIfaceStats(String iface, int type) { return "wlan0".equals(iface) ? of(type) : 0; }
+        public android.net.connectivity.android.net.netstats.TrafficStatsRateLimitCacheConfig getRateLimitCacheConfig() { return new android.net.connectivity.android.net.netstats.TrafficStatsRateLimitCacheConfig(false, 0, 0); }
+        public void clearTrafficStatsRateLimitCaches() { }
         public INetworkStatsSession openSession() { return Sys.implement(Look.class); }
         public INetworkStatsSession openSessionForUsageStats(int flags, String pkg) { return openSession(); }
         public DataUsageRequest registerUsageCallback(String pkg, DataUsageRequest r, android.net.connectivity.android.net.netstats.IUsageCallback cb) { return new DataUsageRequest(1, r.template, r.thresholdInBytes); }
