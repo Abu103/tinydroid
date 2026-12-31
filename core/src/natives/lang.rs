@@ -655,6 +655,15 @@ pub fn register(n: &mut Nats) {
     fn stat(i: i32) -> &'static str { if i == 6 || i == 7 { "" } else { "0" } }
     n.n("getRuntimeStatInternal", |vm, a| Ok(vm.str_new(stat(a.i(0))) as u64));
     n.n("getRuntimeStatsInternal", |vm, _| { let v: [String; 11] = std::array::from_fn(|i| stat(i as i32).into()); Ok(vm.arr_strs(&v) as u64) });
+    n.class("Ljdk/internal/misc/VM;");
+    n.n("getNanoTimeAdjustment", |vm, a| {
+        let off = a.j(1);
+        let ms = vm.host.wall_ms();
+        let (sec, ns) = (ms.div_euclid(1000), ms.rem_euclid(1000) * 1_000_000);
+        let d = sec - off;
+        if d < -(1i64 << 32) || d > (1i64 << 32) { return Ok(u64::MAX); }
+        Ok((d * 1_000_000_000 + ns) as u64)
+    });
     n.class("Ldalvik/system/ZygoteHooks;");
     for s in ["startZygoteNoThreadCreation", "stopZygoteNoThreadCreation", "nativePreFork", "nativePostZygoteFork", "nativePostForkChild"] { n.n(s, |_, _| Ok(0)); }
 

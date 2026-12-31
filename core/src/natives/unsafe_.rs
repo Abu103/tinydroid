@@ -217,6 +217,19 @@ pub fn register(n: &mut Nats) {
         unsafe { std::ptr::copy(s, d, a.j(4) as usize) }
         Ok(0)
     });
+    n.class("Lcom/android/i18n/timezone/internal/Memory;");
+    n.n("peekByteArray", |vm, a| { unsafe { std::ptr::copy(g(a.j(0), a.i(4) as usize), arr(vm, a.r(2), a.i(3) as i64), a.i(4) as usize) } Ok(0) });
+    n.n("pokeByteArray", |vm, a| { unsafe { std::ptr::copy(arr(vm, a.r(2), a.i(3) as i64), p(a.j(0)), a.i(4) as usize) } Ok(0) });
+    n.n("memmove", |vm, a| {
+        let at = |vm: &Vm, o: Ref, off: i32| -> *mut u8 {
+            let l = vm.heap.layouts[vm.heap.class_of(o) as usize];
+            if l.kind == K_PRIM { arr(vm, o, off as i64) } else { unsafe { p(vm.get_field(o, "address") as i64).add(off as usize) } }
+        };
+        let (d, s) = (at(vm, a.r(0), a.i(1)), at(vm, a.r(2), a.i(3)));
+        crate::mem::need(s, a.j(4) as usize);
+        unsafe { std::ptr::copy(s, d, a.j(4) as usize) }
+        Ok(0)
+    });
     n.n("unsafeBulkGet", |vm, a| {
         // (dst, dstOffset, byteCount, src[], srcOffset, sizeof, swap)
         let w = a.i(5) as usize;
