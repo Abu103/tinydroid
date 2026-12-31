@@ -651,9 +651,10 @@ pub fn register(n: &mut Nats) {
     n.class("Ldalvik/system/VMDebug;");
     for s in ["allowHiddenApiReflectionFrom", "isDebuggerConnected", "isDebuggingEnabled", "getLoadedClassCount", "startAllocCounting", "stopAllocCounting", "getAllocCount", "resetAllocCount", "getHeapSpaceStats", "lastDebuggerActivity"] { n.n(s, |_, _| Ok(0)); }
     n.n("getVmFeatureList", |vm, _| Ok(vm.arr_strs(&[]) as u64));
-    // art.gc.gc-count, gc-time, bytes-allocated, bytes-freed, blocking-gc-count, blocking-gc-time and two lists of how often in each time; nobody counts here
-    n.n("getRuntimeStatInternal", |vm, _| Ok(vm.str_new("0") as u64));
-    n.n("getRuntimeStatsInternal", |vm, _| Ok(vm.arr_strs(&["0"; 8].map(String::from)) as u64));
+    // art.gc.*, eleven of them by their number in VMDebug; nobody counts here. 6 and 7 are histograms, empty without samples.
+    fn stat(i: i32) -> &'static str { if i == 6 || i == 7 { "" } else { "0" } }
+    n.n("getRuntimeStatInternal", |vm, a| Ok(vm.str_new(stat(a.i(0))) as u64));
+    n.n("getRuntimeStatsInternal", |vm, _| { let v: [String; 11] = std::array::from_fn(|i| stat(i as i32).into()); Ok(vm.arr_strs(&v) as u64) });
     n.class("Ldalvik/system/ZygoteHooks;");
     for s in ["startZygoteNoThreadCreation", "stopZygoteNoThreadCreation", "nativePreFork", "nativePostZygoteFork", "nativePostForkChild"] { n.n(s, |_, _| Ok(0)); }
 

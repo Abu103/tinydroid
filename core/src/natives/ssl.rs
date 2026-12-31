@@ -108,6 +108,14 @@ fn sum<H: Clone + Send + 'static>(vm: &mut Vm, a: A, of: fn(&Vm, A) -> &'static 
     if let Some(x) = of(vm, a) { *x = h; }
     Ok(0)
 }
+/// Seal or open in one go. None: the tag does not fit.
+fn gcm(key: &[u8], nonce: &[u8], ad: &[u8], mut d: Vec<u8>, tl: usize, seal: bool) -> Option<Vec<u8>> {
+    let x = Aes::new(key);
+    if seal { let t = x.gcm(nonce, ad, &mut d, true); d.extend_from_slice(&t[..tl]); return Some(d); }
+    let tag = d.split_off(d.len() - tl);
+    let t = x.gcm(nonce, ad, &mut d, false);
+    (t[..tl] == tag[..]).then_some(d)
+}
 pub fn register(n: &mut Nats) {
     // the providers of the keystore belong in the list before anybody asks for one
     n.class("Lsun/security/jca/ProviderList;");
@@ -154,7 +162,8 @@ pub fn register(n: &mut Nats) {
     n.n("HMAC_Init_ex", |vm, a| { let k = vm.heap.bytes(a.r(1)).to_vec(); *hm(vm, a.r(0)) = Some(Hmac::new(md(a.j(2)), &k)); Ok(0) });
     n.n("HMAC_Update", |vm, a| { sum(vm, a, |vm, a| hm(vm, a.r(0)), |h, d| h.update(d)) });
     n.n("HMAC_UpdateDirect", |vm, a| { let d = unsafe { std::slice::from_raw_parts(a.j(1) as usize as *const u8, a.u(3) as usize) }; if let Some(h) = hm(vm, a.r(0)) { h.update(d); } Ok(0) });
-    n.n("HMAC_Final", |vm, a| { let h = hm(vm, a.r(0)).take().map_or(vec![0; 32], |h| h.finish().to_vec()); Ok(vm.arr_bytes(&h) as u64) });
+    n.n("HMAC_Final", |vm, a| { let Some(h) = hm(vm, a.r(0)) else { return err("Ljava/lang/IllegalStateException;", "HMAC without a key") }; let m = h.finish(); Ok(vm.arr_bytes(&m) as u64) });
+    n.n("HMAC_Reset", |vm, a| { if let Some(h) = hm(vm, a.r(0)) { h.reset(); } Ok(0) });
     // ciphers: id = key bits << 8 | mode
     n.n("EVP_get_cipherbyname", |vm, a| {
         let s = vm.str_get(a.r(0)).to_ascii_lowercase();
@@ -212,21 +221,44 @@ pub fn register(n: &mut Nats) {
             let tl = a.u(3) as usize;
             if tl > 16 { return err("Ljava/lang/RuntimeException;", "error:1e000074:Cipher functions:OPENSSL_internal:TAG_TOO_LARGE"); }
             let nonce = vm.heap.bytes(a.r(6)).to_vec();
-            let mut d = sub(vm, a.r(7), a.i(8), a.i(9))?;
+            let d = sub(vm, a.r(7), a.i(8), a.i(9))?;
             let ad = if a.r(10) == 0 { vec![] } else { vm.heap.bytes(a.r(10)).to_vec() };
             if !seal && d.len() < tl { return err("Ljavax/crypto/AEADBadTagException;", "BAD_DECRYPT"); }
-            crate::hands::ship(vm, d.len() >= CODE, move || {
-                let x = Aes::new(&key);
-                if seal { let t = x.gcm(&nonce, &ad, &mut d, true); d.extend_from_slice(&t[..tl]); return Some(d); }
-                let tag = d.split_off(d.len() - tl);
-                let t = x.gcm(&nonce, &ad, &mut d, false);
-                (t[..tl] == tag[..]).then_some(d)
-            })?
+            crate::hands::ship(vm, d.len() >= CODE, move || gcm(&key, &nonce, &ad, d, tl, seal))?
         } };
         let Some(d) = r.flatten() else { return err("Ljavax/crypto/AEADBadTagException;", "error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT") };
         vm.cut(a.r(4), a.u(5), d.len() as u32)?.copy_from_slice(&d);
         Ok(d.len() as u64)
     }
+    fn aead_buf(vm: &mut Vm, a: A, seal: bool) -> NRes {
+        // (aead J, key, tagLen, out, nonce, in, ad), both buffers direct
+        big!(vm, a, a.j(0));
+        // from position to limit
+        fn window(vm: &Vm, r: u32) -> Option<(*mut u8, usize)> {
+            let (at, p, l) = (vm.get_field(r, "address"), vm.get_field(r, "position") as u32, vm.get_field(r, "limit") as u32);
+            (at != 0).then(|| ((at + p as u64) as usize as *mut u8, (l - p) as usize))
+        }
+        let direct = || err("Ljava/lang/IllegalArgumentException;", "buffer is not direct");
+        let r = match crate::hands::back::<Option<Vec<u8>>>(vm)? { Some(r) => r, None => {
+            let key = vm.heap.bytes(a.r(2)).to_vec();
+            let tl = a.u(3) as usize;
+            if tl > 16 { return err("Ljava/lang/RuntimeException;", "error:1e000074:Cipher functions:OPENSSL_internal:TAG_TOO_LARGE"); }
+            let nonce = vm.heap.bytes(a.r(5)).to_vec();
+            let Some((at, n)) = window(vm, a.r(6)) else { return direct() };
+            // a copy, for in and out may be the same memory
+            let d = unsafe { std::slice::from_raw_parts(at, n) }.to_vec();
+            let ad = if a.r(7) == 0 { vec![] } else { vm.heap.bytes(a.r(7)).to_vec() };
+            if !seal && d.len() < tl { return err("Ljavax/crypto/AEADBadTagException;", "BAD_DECRYPT"); }
+            crate::hands::ship(vm, n >= CODE, move || gcm(&key, &nonce, &ad, d, tl, seal))?
+        } };
+        let Some(d) = r.flatten() else { return err("Ljavax/crypto/AEADBadTagException;", "error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT") };
+        let Some((at, room)) = window(vm, a.r(4)) else { return direct() };
+        if d.len() > room { return err("Ljava/lang/RuntimeException;", "error:1e000067:Cipher functions:OPENSSL_internal:BUFFER_TOO_SMALL"); }
+        unsafe { std::ptr::copy_nonoverlapping(d.as_ptr(), at, d.len()); }
+        Ok(d.len() as u64)
+    }
+    n.n("EVP_AEAD_CTX_seal_buf", |vm, a| aead_buf(vm, a, true));
+    n.n("EVP_AEAD_CTX_open_buf", |vm, a| aead_buf(vm, a, false));
     n.n("EVP_AEAD_CTX_seal", |vm, a| aead(vm, a, true));
     n.n("EVP_AEAD_CTX_open", |vm, a| aead(vm, a, false));
 }

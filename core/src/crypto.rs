@@ -141,7 +141,7 @@ impl Hash {
     }
 }
 #[derive(Clone)]
-pub struct Hmac { i: Hash, o: Hash }
+pub struct Hmac { i: Hash, i0: Hash, o0: Hash }
 impl Hmac {
     pub fn new(k: u8, key: &[u8]) -> Hmac {
         let (mut i, mut o) = (Hash::new(k), Hash::new(k));
@@ -150,10 +150,38 @@ impl Hmac {
         k2.resize(b, 0);
         i.update(&k2.iter().map(|x| x ^ 0x36).collect::<Vec<_>>());
         o.update(&k2.iter().map(|x| x ^ 0x5c).collect::<Vec<_>>());
-        Hmac { i, o }
+        Hmac { i: i.clone(), i0: i, o0: o }
     }
     pub fn update(&mut self, d: &[u8]) { self.i.update(d) }
-    pub fn finish(mut self) -> Vec<u8> { let x = self.i.finish(); self.o.update(&x); self.o.finish() }
+    /// Forget what was fed in; the key stays
+    pub fn reset(&mut self) { self.i = self.i0.clone(); }
+    /// The MAC. The same key is then ready for the next message.
+    pub fn finish(&mut self) -> Vec<u8> {
+        let x = std::mem::replace(&mut self.i, self.i0.clone()).finish();
+        let mut o = self.o0.clone();
+        o.update(&x);
+        o.finish()
+    }
+}
+#[cfg(test)]
+mod hmac_tests {
+    use super::*;
+    // RFC 4231, test case 2
+    #[test]
+    fn reused_after_finish_and_reset() {
+        let want = [0x5bu8, 0xdc, 0xc1, 0x46, 0xbf, 0x60, 0x75, 0x4e];
+        let msg = b"what do ya want for nothing?";
+        let mut h = Hmac::new(SHA256, b"Jefe");
+        h.update(msg);
+        assert_eq!(h.finish()[..8], want);
+        h.update(msg);
+        assert_eq!(h.finish()[..8], want);
+        h.update(b"left over");
+        h.reset();
+        h.reset();
+        h.update(msg);
+        assert_eq!(h.finish()[..8], want);
+    }
 }
 
 // ---- AES ----
