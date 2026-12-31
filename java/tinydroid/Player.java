@@ -253,8 +253,8 @@ public final class Player implements Runnable {
                 java.lang.reflect.Field f = android.media.SoundPool.class.getDeclaredField("mEventHandler"); f.setAccessible(true);
                 if (((java.util.concurrent.atomic.AtomicReference<?>) f.get(pool)).get() == null && (n.wait *= 2) < 3000) { tell(ref, n); return; }
                 news.remove(pool);
-                Method m = android.media.SoundPool.class.getDeclaredMethod("postEventFromNative", Object.class, int.class, int.class, int.class, Object.class); m.setAccessible(true);
-                for (int id : n.ids) m.invoke(null, ref, 1, id, 0, null);
+                Method m = android.media.SoundPool.class.getDeclaredMethod("postEventFromNative", int.class, int.class, int.class, Object.class); m.setAccessible(true);
+                for (int id : n.ids) m.invoke(pool, 1, id, 0, null);
             } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
         }, n.wait);
     }

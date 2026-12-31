@@ -219,8 +219,9 @@ pub fn register(n: &mut Nats) {
     n.n("nSetTypeface", |_, a| { setp(a.j(0)).face = if a.j(2) == 0 { None } else { Some(face(a.j(2))) }; Ok(0) });
     n.n("nSetTextLocales", |vm, a| { let s = vm.str_get(a.r(2)); let k = (rules_for(&s), language(s.split(',').next().unwrap_or(""))); { let p = setp(a.j(0)); (p.rules, p.lang) = k; } Ok(k.0 as u64 | (k.1 as u64) << 8) });
     n.n("nSetTextLocalesByMinikinLocaleListId", |_, a| { let p = setp(a.j(0)); (p.rules, p.lang) = (a.u(2) as u8, ((a.u(2) >> 8) as usize % LANGUAGES.len()) as u8); Ok(0) });
-    n.n("nSetElegantTextHeight", |_, a| { setp(a.j(0)).tall = a.z(2); Ok(0) });
-    n.n("nIsElegantTextHeight", |_, a| Ok(pt(a.j(0)).p.tall as u64));
+    // Android 16 passes an int: -1 unset, 0 enabled, 1 disabled
+    n.n("nSetElegantTextHeight", |_, a| { setp(a.j(0)).tall = a.i(2) == 0; Ok(0) });
+    n.n("nGetElegantTextHeight", |_, a| Ok(if pt(a.j(0)).p.tall { 0 } else { 1 }));
     n.n("nSetHinting", |_, a| { setp(a.j(0)).loose = a.i(2) == 0; Ok(0) });
     n.n("nGetHinting", |_, a| Ok(!pt(a.j(0)).p.loose as u64));
     n.n("nSetFontFeatureSettings", |vm, a| { let v = if a.r(2) == 0 { vec![] } else { features(&vm.str_get(a.r(2))) }; setp(a.j(0)).features = if v.is_empty() { None } else { Some(Rc::new(v)) }; Ok(0) });
@@ -340,7 +341,8 @@ pub fn register(n: &mut Nats) {
     n.n("nativeCreateFromArray", |vm, a| {
         let mut fams: Vec<Rc<Family>> = (0..vm.heap.len(a.r(0))).map(|i| unsafe { &*(vm.heap.r64(a.r(0), 8 + i * 8) as usize as *const Rc<Family>) }.clone()).collect();
         fams.retain(|f| !f.fonts.is_empty());
-        let (mut w, mut it) = (a.i(1), a.i(2));
+        // Android 16 has the long fallbackTypeface (slots 1 and 2) before weight and italic
+        let (mut w, mut it) = (a.i(3), a.i(4));
         if let Some(f) = fams.first().map(|f| f.pick(400, false).0) { if w < 0 { w = f.weight as i32; } if it < 0 { it = f.italic as i32; } }
         Ok(crate::handle(Rc::new(Face { fams, weight: w.max(1) as u16, italic: it > 0 })))
     });

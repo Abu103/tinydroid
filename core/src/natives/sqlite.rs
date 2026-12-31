@@ -547,7 +547,16 @@ pub fn register(n: &mut Nats) {
     n.n("nativeResetStatementAndClearBindings", |_, a| { let r = unsafe { let r = sqlite3_reset(st(a)); if r == 0 { sqlite3_clear_bindings(st(a)) } else { sqlite3_clear_bindings(st(a)); 0 } }; if r != 0 { return Err(fail(cn(a.j(0)), "")); } Ok(0) });
     fn run(vm: &mut Vm, a: A) -> Result<(), Trap> { turn(vm); let r = step(vm, cn(a.j(0)), st(a))?; if r == 100 { return Err(Trap::New("Landroid/database/sqlite/SQLiteException;", "Queries can be performed using SQLiteDatabase query or rawQuery methods only.".into())); } if r != 101 { return Err(fail(cn(a.j(0)), "")); } Ok(()) }
     fn one(vm: &mut Vm, a: A) -> Result<sq, Trap> { turn(vm); let r = step(vm, cn(a.j(0)), st(a))?; if r != 100 { if r == 101 { return Err(fail_code(101, "unknown error", "")); } return Err(fail(cn(a.j(0)), "")); } Ok(st(a)) }
-    n.n("nativeExecute", |vm, a| { run(vm, a)?; Ok(0) });
+    n.n("nativeExecute", |vm, a| {
+        // Android 16 adds isPragmaStmt: such a statement may answer with rows, which are stepped over
+        if a.z(4) {
+            turn(vm);
+            let mut r = 100;
+            while r == 100 { r = step(vm, cn(a.j(0)), st(a))?; }
+            if r != 101 { return Err(fail(cn(a.j(0)), "")); }
+        } else { run(vm, a)?; }
+        Ok(0)
+    });
     n.n("nativeExecuteForChangedRowCount", |vm, a| { run(vm, a)?; Ok(unsafe { sqlite3_changes(cn(a.j(0)).db) } as u64) });
     n.n("nativeExecuteForLastInsertedRowId", |vm, a| { run(vm, a)?; let d = cn(a.j(0)).db; Ok(unsafe { if sqlite3_changes(d) > 0 { sqlite3_last_insert_rowid(d) as u64 } else { u64::MAX } }) });
     n.n("nativeExecuteForLong", |vm, a| { let s = one(vm, a)?; Ok(unsafe { if sqlite3_column_count(s) >= 1 { sqlite3_column_int64(s, 0) as u64 } else { u64::MAX } }) });

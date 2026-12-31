@@ -319,11 +319,14 @@ pub fn register(n: &mut Nats) {
         Ok(0)
     });
     n.n("nativeSetConfiguration", |vm, a| {
-        // am J, mcc, mnc, locale, orientation, touchscreen, density, keyboard, keyboardHidden, navigation,
-        // screenWidth, screenHeight, smallestWidthDp, widthDp, heightDp, screenLayout, uiMode, colorMode, sdk
-        let mut c = Config { mcc: a.u(2) as u16, mnc: a.u(3) as u16, orient: a.u(5) as u8, touch: a.u(6) as u8, density: a.u(7) as u16, kbd: a.u(8) as u8, iflags: a.u(9) as u8, nav: a.u(10) as u8, sw: a.u(11) as u16, sh: a.u(12) as u16, smallest: a.u(13) as u16, wdp: a.u(14) as u16, hdp: a.u(15) as u16, layout: a.u(16) as u8, layout2: (a.u(16) >> 8) as u8, uimode: a.u(17) as u8, color: a.u(18) as u8, sdk: a.u(19) as u16, ..Default::default() };
-        if a.r(4) != 0 {
-            let l = vm.str_get(a.r(4));
+        // Android 16: am J, mcc, mnc, defaultLocale, locales[], orientation, touchscreen, density, keyboard, keyboardHidden,
+        // navigation, screenWidth, screenHeight, smallestWidthDp, widthDp, heightDp, screenLayout, uiMode, colorMode,
+        // grammaticalGender, sdk, forceRefresh
+        let mut c = Config { mcc: a.u(2) as u16, mnc: a.u(3) as u16, orient: a.u(6) as u8, touch: a.u(7) as u8, density: a.u(8) as u16, kbd: a.u(9) as u8, iflags: a.u(10) as u8, nav: a.u(11) as u8, sw: a.u(12) as u16, sh: a.u(13) as u16, smallest: a.u(14) as u16, wdp: a.u(15) as u16, hdp: a.u(16) as u16, layout: a.u(17) as u8, layout2: (a.u(17) >> 8) as u8, uimode: a.u(18) as u8, color: a.u(19) as u8, sdk: a.u(21) as u16, ..Default::default() };
+        // the list holds the locales in the order the person wants them; the default is often null
+        let first = if a.r(5) != 0 && vm.heap.len(a.r(5)) > 0 { vm.heap.aget(a.r(5), 0) } else { a.r(4) };
+        if first != 0 {
+            let l = vm.str_get(first);
             for (i, p) in l.split('-').enumerate() {
                 let b = p.as_bytes();
                 match (i, b.len()) { (0, 2) => { c.lang = [b[0], b[1]]; } (0, 3) => { c.lang = pack3(b); } (_, 2) => c.country = [b[0], b[1]], (_, 3) if b.iter().all(|c| c.is_ascii_digit()) => c.country = super::res::digits(b.try_into().unwrap()), (_, 4) => c.script = b.try_into().unwrap(), _ => {} }

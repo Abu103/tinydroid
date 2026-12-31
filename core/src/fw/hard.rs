@@ -96,9 +96,10 @@ pub fn register(n: &mut Nats) {
     n.class("Landroid/media/ImageReader;");
     n.n("nativeClassInit", |_, _| Ok(0));
     n.n("nativeInit", |vm, a| {
-        // this, weak self, width, height, format, how many the app can have at a time, usage
+        // Android 16: this, weak self, width, height, how many the app can have at a time, usage, hardware format, data space
+        let fmt = vm.get_field(a.r(0), "mFormat") as i32;
         let (weak, seen, mut s) = (vm.global(a.r(1)), vm.host.now(), Surf::aside(vm, "ImageReader", a.i(2), a.i(3)));
-        s.line = Some(Box::new(Line { fmt: a.i(4), max: a.u(5), usage: a.j(6) as u64, out: 0, q: VecDeque::new(), weak, seen }));
+        s.line = Some(Box::new(Line { fmt, max: a.u(4), usage: a.j(5) as u64, out: 0, q: VecDeque::new(), weak, seen }));
         let h = crate::handle(Rc::new(RefCell::new(s)));
         vm.set_field(a.r(0), "mNativeContext", h);
         Ok(0)

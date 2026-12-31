@@ -876,7 +876,7 @@ pub fn register(n: &mut Nats) {
     // somebody else may draw while the view goes, and its window with it
     n.n("nLockCanvas", |vm, a| { if a.j(0) == 0 { return Ok(0); } let s = sf(a.j(0)).clone(); lock(vm, &s, a.r(2)) });
     n.n("nUnlockCanvasAndPost", |vm, a| { if a.j(0) == 0 { let c = vm.get_field(a.r(2), "mNativeCanvasWrapper") as i64; if c != 0 { cv(c).set(None); } return Ok(0); } let s = sf(a.j(0)).clone(); unlock(vm, &s, a.r(2)); Ok(0) });
-    n.class("Landroid/view/TextureLayer;");
+    n.class("Landroid/graphics/TextureLayer;");
     type TexRc = Rc<RefCell<Tex>>;
     fn tl(h: i64) -> &'static TexRc { super::anim::vr(h).unwrap() }
     n.n("nPrepare", |_, a| { let mut t = tl(a.j(0)).borrow_mut(); t.w = a.i(2); t.h = a.i(3); t.ver += 1; Ok(1) });
@@ -892,6 +892,9 @@ pub fn register(n: &mut Nats) {
         super::gl::egl(vm).shot.insert(id, (n as u32, at as u64));
         Ok(0)
     });
+
+    n.class("Landroid/graphics/RenderNode;");
+    n.n("nSetIsTextureView", |_, _| Ok(0));
 
     n.class("Landroid/graphics/HardwareRenderer;");
     n.n("nCreateRootRenderNode", |_, _| { let mut n = Node::new("root"); n.clip = false; Ok(crate::handle(Rc::new(RefCell::new(n)))) });
@@ -974,18 +977,38 @@ pub fn register(n: &mut Nats) {
         Ok(0)
     });
     n.n("nCopySurfaceInto", |vm, a| {
-        // surface, l, t, r, b, bitmap : PixelCopy
+        // surface, l, t, r, b, HardwareRenderer$CopyRequest : PixelCopy. The request gives the bitmap and hears the result.
+        fn done(vm: &mut Vm, req: Ref, code: u32) -> NRes {
+            let c = vm.boot("Landroid/graphics/HardwareRenderer$CopyRequest;");
+            let m = vm.method(c, "onCopyFinished", "(I)V");
+            let m = vm.select(vm.heap.class_of(req), m);
+            Err(Trap::call(m, &[req, code]).then(|_, _, _| Ok(0), &[], 0))
+        }
+        fn draw(vm: &mut Vm, st: &[u32], r: Result<u64, Ref>) -> NRes {
+            // st: request, surface, l, t, r, b
+            let Ok(b) = r else { return Ok(0) };
+            let h = native_of(vm, st[1], "mNativeObject");
+            if h == 0 { return done(vm, st[0], 3); }
+            let b = bmp(b as i64);
+            let code = {
+                let s = sf(h).borrow();
+                let c = IRect::new(st[2] as i32, st[3] as i32, st[4] as i32, st[5] as i32);
+                let c = if c.empty() { IRect::new(0, 0, s.w, s.h) } else { c };
+                let mut r = Ren::new(Target { p: b.px.borrow_mut().as_mut_ptr(), w: b.w, h: b.h, stride: b.stride(), fmt: b.fmt }, IRect::new(0, 0, b.w, b.h));
+                r.op(&Op::Concat(Box::new(Matrix::scale(b.w as f32 / c.w().max(1) as f32, b.h as f32 / c.h().max(1) as f32).mul(&Matrix::translate(-c.l as f32, -c.t as f32)))));
+                match &s.c { Content::Root(n) => { r.node(n); 0 } Content::Buf(q) => { r.image(q, &Rect::new(0., 0., q.w as f32, q.h as f32), &Rect::new(0., 0., s.w as f32, s.h as f32), None); 0 } _ => 3 }
+            };
+            if code == 0 { b.dirty(); }
+            done(vm, st[0], code)
+        }
         let h = native_of(vm, a.r(0), "mNativeObject");
-        let b = bmp(a.j(5));
-        let mut r = Ren::new(Target { p: b.px.borrow_mut().as_mut_ptr(), w: b.w, h: b.h, stride: b.stride(), fmt: b.fmt }, IRect::new(0, 0, b.w, b.h));
-        if h == 0 { return Ok(3); }
-        let s = sf(h).borrow();
-        let c = IRect::new(a.i(1), a.i(2), a.i(3), a.i(4));
-        let c = if c.empty() { IRect::new(0, 0, s.w, s.h) } else { c };
-        r.op(&Op::Concat(Box::new(Matrix::scale(b.w as f32 / c.w().max(1) as f32, b.h as f32 / c.h().max(1) as f32).mul(&Matrix::translate(-c.l as f32, -c.t as f32)))));
-        match &s.c { Content::Root(n) => r.node(n), Content::Buf(q) => r.image(q, &Rect::new(0., 0., q.w as f32, q.h as f32), &Rect::new(0., 0., s.w as f32, s.h as f32), None), _ => return Ok(3) }
-        b.dirty();
-        Ok(0)
+        if h == 0 { return done(vm, a.r(5), 3); }
+        let (mut w, mut ht) = (a.i(3) - a.i(1), a.i(4) - a.i(2));
+        if w <= 0 || ht <= 0 { let s = sf(h).borrow(); (w, ht) = (s.w, s.h); }
+        if w <= 0 || ht <= 0 { return done(vm, a.r(5), 3); }
+        let c = vm.boot("Landroid/graphics/HardwareRenderer$CopyRequest;");
+        let m = vm.method(c, "getDestinationBitmap", "(II)J");
+        Err(Trap::call(m, &[a.r(5), w as u32, ht as u32]).then(draw, &[a.r(5), a.r(0), a.u(1), a.u(2), a.u(3), a.u(4)], 0b11))
     });
     n.n("nCopyLayerInto", |_, a| {
         // renderer, layer, bitmap: TextureView.getBitmap
@@ -1007,11 +1030,8 @@ pub fn register(n: &mut Nats) {
     });
     n.class("Landroid/graphics/HardwareRendererObserver;");
     n.n("nCreateObserver", |vm, a| {
-        // (what holds him must not keep his window)
-        let c = vm.boot("Ljava/lang/ref/WeakReference;");
-        let w = vm.heap.new_obj(c);
-        vm.heap.wref(w, vm.heap.referent_off, a.r(0));
-        let weak = vm.global(w);
+        // Android 16 hands over the WeakReference itself (what holds him must not keep his window)
+        let weak = vm.global(a.r(0));
         Ok(super::anim::vh(Rc::new(RefCell::new(Observer { weak, q: VecDeque::new(), lost: 0 }))))
     });
     // how many frames he has missed, or -1: there is nothing more

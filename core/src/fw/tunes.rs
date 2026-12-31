@@ -213,7 +213,11 @@ pub fn register(n: &mut Nats) {
 
     n.class("Landroid/media/SoundPool;");
     n.n("native_setup", |vm, a| {
-        let p = Pool { most: a.i(2).clamp(1, 32) as usize, me: vm.global(a.r(1)), ..Default::default() };
+        // Android 16: this, how many at a time, attributes, package. No weak reference comes with it.
+        let c = vm.boot("Ljava/lang/ref/WeakReference;");
+        let w = vm.heap.new_obj(c);
+        vm.heap.wref(w, vm.heap.referent_off, a.r(0));
+        let p = Pool { most: a.i(1).clamp(1, 32) as usize, me: vm.global(w), ..Default::default() };
         vm.set_field(a.r(0), "mNativeContext", crate::handle(p));
         Ok(0)
     });

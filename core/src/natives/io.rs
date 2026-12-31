@@ -606,7 +606,8 @@ pub fn register(n: &mut Nats) {
         let until = t.wseq;
         Err(nap(vm, on, until))
     });
-    n.n("ioctlInt", |vm, a| { let fd = fd_int(vm, a.r(1)); if a.i(2) != 0x541b { return Ok(0); } match avail(vm, fd) { Ok(n) => { vm.set_field(a.r(3), "value", n as u64); Ok(0) } Err(e) => errno(vm, "ioctl", e) } });
+    // Android 16: ioctlInt(fd, cmd) returns the answer, there is no Int32Ref any more
+    n.n("ioctlInt", |vm, a| { let fd = fd_int(vm, a.r(1)); if a.i(2) != 0x541b { return Ok(0); } match avail(vm, fd) { Ok(n) => Ok(n as u64), Err(e) => errno(vm, "ioctl", e) } });
     n.n("getrlimit", |vm, _| { let c = vm.boot("Landroid/system/StructRlimit;"); let o = vm.heap.new_obj(c); vm.set_field(o, "rlim_cur", 32768); vm.set_field(o, "rlim_max", 32768); Ok(o as u64) });
 
     // ---- android.net.LocalSocket ----
