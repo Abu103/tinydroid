@@ -431,7 +431,7 @@ pub fn register(n: &mut Nats) {
     fn mb(h: i64) -> &'static mut Mb { unsafe { &mut *(h as usize as *mut Mb) } }
     n.n("nInitBuilder", |_, _| Ok(crate::handle(Mb { runs: vec![] })));
     n.n("nFreeBuilder", |_, a| { unsafe { drop(Box::from_raw(mb(a.j(0)))) } Ok(0) });
-    n.n("nAddStyleRun", |_, a| { mb(a.j(0)).runs.push((Some(snap(a.j(2))), a.u(4), a.u(5), 0., a.z(6))); Ok(0) });
+    n.n("nAddStyleRun", |_, a| { mb(a.j(0)).runs.push((Some(snap(a.j(2))), a.u(7), a.u(8), 0., a.z(9))); Ok(0) });
     n.n("nAddReplacementRun", |_, a| { mb(a.j(0)).runs.push((None, a.u(4), a.u(5), a.f(6), false)); Ok(0) });
     n.n("nBuildMeasuredText", |vm, a| {
         let t = chars(vm, a.r(4));
