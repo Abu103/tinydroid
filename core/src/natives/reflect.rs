@@ -795,6 +795,6 @@ fn throws(vm: &mut Vm, a: A) -> NRes {
     if let Some(d) = d { if let Some(x) = system_annot(d, s, b"Ldalvik/annotation/Throws;") { if let Some(Val::Array(ts)) = annot_elem(d, &x, b"value") { for t in ts { if let Val::Type(t) = t { v.push(vm.resolve_type(d, *t)?); } } } } }
     Ok(class_array(vm, &v) as u64)
 }
-fn prim_name(s: &str) -> Option<String> {
+pub(super) fn prim_name(s: &str) -> Option<String> {
     Some(match s { "Z" => "boolean", "B" => "byte", "C" => "char", "S" => "short", "I" => "int", "J" => "long", "F" => "float", "D" => "double", "V" => "void", _ => return None }.into())
 }
