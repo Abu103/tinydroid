@@ -100,7 +100,7 @@ public final class Codec implements Runnable {
     private static Codec of(MediaCodec c) { return all.get(c, "codec is released already"); }
 
     static void native_init() { }
-    static void native_setup(MediaCodec c, String name, boolean type, boolean encoder) {
+    static void native_setup(MediaCodec c, String name, boolean type, boolean encoder, int pid, int uid) {
         int k = encoder ? -1 : find(type ? MIMES : NAMES, name);
         if (k < 0) throw new IllegalArgumentException("Failed to initialize " + name + ", error 0xfffffffe");
         android.util.Log.i("Codec", "decoder for " + name);
