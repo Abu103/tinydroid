@@ -72,16 +72,13 @@ public final class Misc {
         public boolean injectInputEvent(InputEvent e, int mode) { if (Probe.now != null) Probe.robot(); return Wm.get().inject(e, mode); }
         public InputDevice getInputDevice(int id) {
             try {
-                java.lang.reflect.Constructor<?> c = null;
-                for (java.lang.reflect.Constructor<?> k : InputDevice.class.getDeclaredConstructors()) if (k.getParameterCount() > 5) c = k;
-                c.setAccessible(true);
                 java.lang.reflect.Constructor<KeyCharacterMap> kc = null;
                 for (java.lang.reflect.Constructor<?> k : KeyCharacterMap.class.getDeclaredConstructors()) if (k.getParameterCount() == 2 || k.getParameterCount() == 1) { @SuppressWarnings("unchecked") java.lang.reflect.Constructor<KeyCharacterMap> q = (java.lang.reflect.Constructor<KeyCharacterMap>) k; if (q.getParameterTypes()[0] == long.class || q.getParameterTypes()[0] == int.class) kc = q; }
                 kc.setAccessible(true);
                 KeyCharacterMap m = kc.newInstance((long) (id + 2));
                 boolean kb = id == -1;
-                InputDevice d = (InputDevice) c.newInstance(id, 1, 0, kb ? "Virtual" : "Touch", 0, 0, kb ? "kbd" : "touch", false, kb ? InputDevice.SOURCE_KEYBOARD : InputDevice.SOURCE_TOUCHSCREEN, kb ? 2 : 0, m, false, false, false);
-                return d;
+                return new InputDevice.Builder().setId(id).setGeneration(1).setName(kb ? "Virtual" : "Touch").setDescriptor(kb ? "kbd" : "touch")
+                    .setSources(kb ? InputDevice.SOURCE_KEYBOARD : InputDevice.SOURCE_TOUCHSCREEN).setKeyboardType(kb ? 2 : 0).setKeyCharacterMap(m).build();
             } catch (Exception e) { android.util.Log.w("tinydroid", "input device", e); return null; }
         }
     }
