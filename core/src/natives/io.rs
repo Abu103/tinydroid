@@ -801,11 +801,12 @@ pub fn register(n: &mut Nats) {
     n.n("setDictionaryBuffer", |vm, a| { let h = a.j(0); let (addr, len) = (a.j(2), a.u(4) as usize); let _ = crate::mem::need(addr as usize as *const u8, len); let d = unsafe { std::slice::from_raw_parts(addr as usize as *const u8, len) }; if inf(h).knows(d) { Ok(0) } else { err("Ljava/lang/IllegalArgumentException;", "") } });
     n.class("Ljava/util/zip/Deflater;");
     fn def(h: i64) -> &'static mut Def { unsafe { &mut *(h as usize as *mut Def) } }
-    n.n("init(IIZ)J", |_, a| Ok(crate::handle(Def::new(a.i(0), a.z(2)))));
+    n.n("init(IIZ)J", |_, a| Ok(crate::handle(Def::new(a.i(0), a.i(1), a.z(2)))));
     n.n("end(J)V", |_, a| { crate::free::<Def>(a.j(0)); Ok(0) });
-    n.n("reset(J)V", |_, a| { let d = def(a.j(0)); *d = Def::new(d.level, d.raw); Ok(0) });
+    n.n("reset(J)V", |_, a| { let d = def(a.j(0)); *d = Def::new(d.level, d.strategy, d.raw); Ok(0) });
     n.n("getAdler(J)I", |_, a| Ok(def(a.j(0)).sum as u64));
     n.n("setDictionary(J[BII)V", |vm, a| if def(a.j(0)).knows(vm.cut(a.r(2), a.u(3), a.u(4))?) { Ok(0) } else { err("Ljava/lang/IllegalArgumentException;", "") });
+    n.n("setDictionaryBuffer(JJI)V", |vm, a| { let h = a.j(0); let (addr, len) = (a.j(2), a.u(4) as usize); let _ = crate::mem::need(addr as usize as *const u8, len); let d = unsafe { std::slice::from_raw_parts(addr as usize as *const u8, len) }; if def(h).knows(d) { Ok(0) } else { err("Ljava/lang/IllegalArgumentException;", "") } });
     n.n("deflateBytes", |vm, a| {
         // this: buf, off, len, finish, finished, level; args: addr J, byte[] b, off, len, flush
         let this = a.r(0);
@@ -816,13 +817,13 @@ pub fn register(n: &mut Nats) {
             Some(None) => return err("Ljava/lang/InternalError;", "deflate"),
             Some(Some((x, c, o))) => { *d = x; vm.cut(a.r(3), a.u(4), o.len() as u32)?.copy_from_slice(&o); (c, o.len()) }
             None => {
-                if vm.get_field(this, "setParams") != 0 { vm.set_field(this, "setParams", 0); d.set(vm.get_field(this, "level") as i32); }
+                if vm.get_field(this, "setParams") != 0 { vm.set_field(this, "setParams", 0); let level = vm.get_field(this, "level") as i32; d.set(level, d.strategy); }
                 let flush = if vm.get_field(this, "finish") != 0 { 4 } else { a.i(6) };
                 let input = if buf == 0 { &[][..] } else { &*vm.cut(buf, off, len)? };
                 let o = vm.cut(a.r(3), a.u(4), a.u(5))?;
                 if input.len() <= 16 << 10 || d.full(o.len()) { d.run(input, o, flush) } else {
                     // what a helper works on is his own. Until he is done this one is new: should he fail, an app may still end it
-                    let (mut x, i, n) = (std::mem::replace(d, Def::new(d.level, d.raw)), input.to_vec(), o.len());
+                    let (mut x, i, n) = (std::mem::replace(d, Def::new(d.level, d.strategy, d.raw)), input.to_vec(), o.len());
                     let r = crate::hands::ship(vm, true, move || { let mut o = vec![0; n]; let (c, k) = x.run(&i, &mut o, flush); o.truncate(k); (x, c, o) })?;
                     let Some((x, c, o)) = r else { return err("Ljava/lang/InternalError;", "deflate") };
                     *d = x;
@@ -835,6 +836,51 @@ pub fn register(n: &mut Nats) {
         vm.set_field(this, "len", len as u64 - c as u64);
         if d.over() { vm.set_field(this, "finished", 1); }
         Ok(k as u64)
+    });
+    /// Android 16: low 31 bits input used, next 31 output written, bit 62 finished, bit 63 params still pending
+    fn pack_def(c: usize, p: usize, done: bool, left: bool) -> u64 { (c as u64 & 0x7fff_ffff) | ((p as u64 & 0x7fff_ffff) << 31) | ((done as u64) << 62) | ((left as u64) << 63) }
+    fn def_run(d: &mut Def, input: &[u8], out: &mut [u8], flush: i32, params: i32) -> u64 {
+        if params & 1 != 0 {
+            d.set(params >> 3, (params >> 1) & 3);
+            let (_, w) = d.run(&[], out, 0);
+            return pack_def(0, w, d.over(), false);
+        }
+        let (c, p) = d.run(input, out, flush);
+        pack_def(c, p, d.over(), false)
+    }
+    n.n("deflateBytesBytes", |vm, a| {
+        let d = def(a.j(1));
+        let (ia, io, il) = (a.r(3), a.u(4) as usize, a.u(5) as usize);
+        let input: &[u8] = if ia == 0 { &[] } else { let b = vm.heap.bytes(ia); &b[io.min(b.len())..(io + il).min(b.len())] };
+        let out = vm.cut(a.r(6), a.u(7), a.u(8))?;
+        Ok(def_run(d, input, out, a.i(9), a.i(10)))
+    });
+    n.n("deflateBytesBuffer", |vm, a| {
+        let d = def(a.j(1));
+        let (ia, io, il) = (a.r(3), a.u(4) as usize, a.u(5) as usize);
+        let input: &[u8] = if ia == 0 { &[] } else { let b = vm.heap.bytes(ia); &b[io.min(b.len())..(io + il).min(b.len())] };
+        let (oa, ol) = (a.j(6), a.u(8) as usize);
+        let _ = crate::mem::need(oa as usize as *const u8, ol);
+        let out = unsafe { std::slice::from_raw_parts_mut(oa as usize as *mut u8, ol) };
+        Ok(def_run(d, input, out, a.i(9), a.i(10)))
+    });
+    n.n("deflateBufferBytes", |vm, a| {
+        let d = def(a.j(1));
+        let (ia, il) = (a.j(3), a.u(5) as usize);
+        let _ = crate::mem::need(ia as usize as *const u8, il);
+        let input = unsafe { std::slice::from_raw_parts(ia as usize as *const u8, il) };
+        let out = vm.cut(a.r(6), a.u(7), a.u(8))?;
+        Ok(def_run(d, input, out, a.i(9), a.i(10)))
+    });
+    n.n("deflateBufferBuffer", |_, a| {
+        let d = def(a.j(1));
+        let (ia, il) = (a.j(3), a.u(5) as usize);
+        let _ = crate::mem::need(ia as usize as *const u8, il);
+        let input = unsafe { std::slice::from_raw_parts(ia as usize as *const u8, il) };
+        let (oa, ol) = (a.j(6), a.u(8) as usize);
+        let _ = crate::mem::need(oa as usize as *const u8, ol);
+        let out = unsafe { std::slice::from_raw_parts_mut(oa as usize as *mut u8, ol) };
+        Ok(def_run(d, input, out, a.i(9), a.i(10)))
     });
     n.class("Ljava/util/zip/ZipFile;");
     n.n("initIDs", |_, _| Ok(0));
@@ -1000,14 +1046,14 @@ impl Inf {
     fn sum(&mut self) -> u32 { if self.raw { 0 } else if matches!(self.at, At::Head | At::Body) { self.s.decompressor().adler32().unwrap_or(1) } else { self.sum } }
 }
 /// `c`: comes with the first bytes. `out`: what did not fit into the app's buffer, from `at` on. `flushed`: which flush was the last thing that happened. `own`: there is a dictionary, so the first and the last bytes are written here
-pub struct Def { level: i32, raw: bool, c: Option<Box<miniz_oxide::deflate::core::CompressorOxide>>, out: Vec<u8>, at: usize, flushed: i32, done: bool, sum: u32, own: bool }
+pub struct Def { level: i32, strategy: i32, raw: bool, c: Option<Box<miniz_oxide::deflate::core::CompressorOxide>>, out: Vec<u8>, at: usize, flushed: i32, done: bool, sum: u32, own: bool }
 impl Def {
-    pub fn new(level: i32, raw: bool) -> Def { Def { level, raw, c: None, out: vec![], at: 0, flushed: 0, done: false, sum: 1, own: false } }
-    fn packer(level: i32, raw: bool) -> Box<miniz_oxide::deflate::core::CompressorOxide> { use miniz_oxide::deflate::core::*; Box::new(CompressorOxide::new(create_comp_flags_from_zip_params(if level < 0 { 6 } else { level }, !raw as i32, 0))) }
+    pub fn new(level: i32, strategy: i32, raw: bool) -> Def { Def { level, strategy, raw, c: None, out: vec![], at: 0, flushed: 0, done: false, sum: 1, own: false } }
+    fn packer(level: i32, strategy: i32, raw: bool) -> Box<miniz_oxide::deflate::core::CompressorOxide> { use miniz_oxide::deflate::core::*; Box::new(CompressorOxide::new(create_comp_flags_from_zip_params(if level < 0 { 6 } else { level }, !raw as i32, strategy))) }
     /// A dictionary goes in as if it had come first, and what comes out of that nobody gets to see. False if it comes too late
     fn knows(&mut self, d: &[u8]) -> bool {
         if self.c.is_some() || self.done { return false; }
-        let (mut c, mut b, mut i) = (Def::packer(self.level, true), [0u8; 8192], &d[d.len().saturating_sub(32 << 10)..]);
+        let (mut c, mut b, mut i) = (Def::packer(self.level, self.strategy, true), [0u8; 8192], &d[d.len().saturating_sub(32 << 10)..]);
         loop {
             let r = miniz_oxide::deflate::stream::deflate(&mut c, i, &mut b, MZFlush::Sync);
             i = &i[r.bytes_consumed..];
@@ -1022,7 +1068,7 @@ impl Def {
         }
         true
     }
-    fn set(&mut self, level: i32) { self.level = level; if let Some(c) = &mut self.c { c.set_compression_level_raw(if level < 0 { 6 } else { level as u8 }); } }
+    fn set(&mut self, level: i32, strategy: i32) { self.level = level; self.strategy = strategy; if let Some(c) = &mut self.c { c.set_compression_level_raw(if level < 0 { 6 } else { level as u8 }); } }
     fn over(&self) -> bool { self.done && self.out.is_empty() }
     /// Is there already enough for `n` bytes, so that nothing has to be compressed?
     fn full(&self, n: usize) -> bool { self.done || self.out.len() - self.at >= n }
@@ -1041,7 +1087,7 @@ impl Def {
             let n = (input.len() - used).min(64 << 10);
             let (mut part, last) = (&input[used..used + n], used + n == input.len());
             let how = match flush { 0 => MZFlush::None, _ if !last => MZFlush::None, 4 => MZFlush::Finish, 3 => MZFlush::Full, _ => MZFlush::Sync };
-            let c = self.c.get_or_insert_with(|| Def::packer(self.level, self.raw));
+            let c = self.c.get_or_insert_with(|| Def::packer(self.level, self.strategy, self.raw));
             let mut b = [0u8; 8192];
             loop {
                 let r = stream::deflate(c, part, &mut b, how);
