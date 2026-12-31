@@ -274,6 +274,33 @@ pub fn register(n: &mut Nats) {
         if o >= e { return Ok(r.width.to_bits() as u64); }
         Ok(match clusters(vm) { Some(k) => k.caret(s, &v, b, e, o.max(b)), None => v[..o.max(b) - b].iter().sum::<f32>() }.to_bits() as u64)
     });
+    fn put_metrics_int(vm: &mut Vm, paint: &Paint, out: Ref) {
+        if out == 0 { return; }
+        let m = metrics(vm, paint);
+        let r = |v: f32| (v + 0.5).floor() as i32;
+        let v = (m.2.floor() as i32, r(m.0), r(m.1), m.3.ceil() as i32, r(m.4));
+        for (k, x) in [("top", v.0), ("ascent", v.1), ("descent", v.2), ("bottom", v.3), ("leading", v.4)] { vm.set_field(out, k, x as u32 as u64); }
+    }
+    n.n("nGetFontMetricsIntForText(JLjava/lang/String;IIIIZLandroid/graphics/Paint$FontMetricsInt;)V", |vm, a| { let p = pt(a.j(0)).p.clone(); put_metrics_int(vm, &p, a.r(8)); Ok(0) });
+    n.n("nGetFontMetricsIntForText(J[CIIIIZLandroid/graphics/Paint$FontMetricsInt;)V", |vm, a| { let p = pt(a.j(0)).p.clone(); put_metrics_int(vm, &p, a.r(8)); Ok(0) });
+    n.n("nGetRunCharacterAdvance(J[CIIIIZI[FILandroid/graphics/RectF;Landroid/graphics/Paint$RunInfo;)F", |vm, a| {
+        // paint, text, start, end, ctxStart, ctxEnd, isRtl, offset, advances, advancesIndex, drawBounds, runInfo
+        let s = chars(vm, a.r(2));
+        let (b, e, c, ce) = (a.u(3) as usize, a.u(4) as usize, a.u(5) as usize, a.u(6) as usize);
+        let o = a.i(8) as usize;
+        let p = pt(a.j(0)).p.clone();
+        let mut v = Vec::new();
+        let r = shape_as(vm, &s[c..ce], b - c..e - c, &p, Some(&mut v), Way::One(a.z(7)));
+        let result = if o >= e { r.width } else { match clusters(vm) { Some(k) => k.caret(s, &v, b, e, o.max(b)), None => v[..o.max(b) - b].iter().sum::<f32>() } };
+        let adv = a.r(9);
+        if adv != 0 { let ai = a.u(10) as usize; let n = vm.heap.len(adv) as usize; for i in 0..e.saturating_sub(b) { if ai + i < n { vm.heap.w32(adv, 8 + (ai + i) as u32 * 4, v.get(i).copied().unwrap_or(0.).to_bits()); } } }
+        if a.r(11) != 0 { let q = inked(&r, &p); for (k, x) in [("left", q.l), ("top", q.t), ("right", q.r), ("bottom", q.b)] { vm.set_field(a.r(11), k, x.to_bits() as u64); } }
+        if a.r(12) != 0 {
+            let cc = if e > b { match clusters(vm) { Some(k) => { let mut n = 1; for i in b + 1..e { if k.cut(s, Some(&v), b, e, i) { n += 1; } } n } None => e - b } } else { 0 };
+            vm.set_field(a.r(12), "mClusterCount", cc as u32 as u64);
+        }
+        Ok(result.to_bits() as u64)
+    });
     n.n("nGetOffsetForAdvance", |vm, a| {
         let s = chars(vm, a.r(2));
         let (b, e, c, want) = (a.u(3) as usize, a.u(4) as usize, a.u(5) as usize, a.f(8));
