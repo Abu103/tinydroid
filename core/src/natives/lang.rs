@@ -448,8 +448,8 @@ pub fn register(n: &mut Nats) {
         let (b, o, c) = (a.r(0), a.i(1), a.i(2));
         if b == 0 { return err(NPE, "data == null"); }
         let d = vm.heap.bytes(b);
-        if o < 0 || c < 0 || (o + c) as usize > d.len() { return err(SIOOBE, format!("length={}; offset={o}; count={c}", d.len())); }
-        let d = &d[o as usize..(o + c) as usize];
+        if o < 0 || c < 0 || o as usize + c as usize * 2 > d.len() { return err(SIOOBE, format!("length={}; offset={o}; count={c}", d.len())); }
+        let d = &d[o as usize..o as usize + c as usize * 2];
         let u: Vec<u16> = d.chunks_exact(2).map(|x| u16::from_le_bytes([x[0], x[1]])).collect();
         Ok(vm.str_utf16(&u) as u64)
     });
