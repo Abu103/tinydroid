@@ -531,7 +531,7 @@ public final class Player implements Runnable {
     }
 
     // ---- what MediaPlayer calls ----
-    static void native_setup(MediaPlayer p, Object ref) { all.put(p, new Player(ref, android.media.AudioSystem.newAudioSessionId())); }
+    static void native_setup(MediaPlayer p, Object ref, Parcel parcel, int session) { all.put(p, new Player(ref, session != 0 ? session : android.media.AudioSystem.newAudioSessionId())); }
     static void native_finalize(MediaPlayer p) { _release(p); }
     static void _release(MediaPlayer p) { Player x = all.remove(p); if (x != null) x.end(); }
     static void _reset(MediaPlayer p) {
@@ -574,11 +574,17 @@ public final class Player implements Runnable {
     }
     static void _setDataSource(MediaPlayer p, MediaDataSource s) { of(p).source(new App(s)); }
     static void prepareAsync(MediaPlayer p) { of(p).go(); }
-    static void _prepare(MediaPlayer p) throws IOException {
+    static int _prepare(MediaPlayer p, Parcel parcel) throws IOException {
         Player x = of(p);
         x.go();
         synchronized (x) { while (x.state == PREPARING) try { x.wait(); } catch (InterruptedException e) { throw new IOException(e); } if (x.state == ERROR) throw new IOException("Prepare failed.: status=0x1"); }
+        return 0;
     }
+    static int _prepareAsync(MediaPlayer p, Parcel parcel) { of(p).go(); return 0; }
+    static void native_init() { }
+    static int native_pullBatteryData(Parcel reply) { return 0; }
+    static int[] native_getRoutedDeviceIds(MediaPlayer p) { return new int[] { 1 }; }
+    static void native_setAudioSessionId(MediaPlayer p, int id) { }
     private synchronized void go() {
         if (state != SOURCE && state != STOPPED) throw new IllegalStateException("prepare called in state " + state);
         // its thread is still there, with everything that it has found out

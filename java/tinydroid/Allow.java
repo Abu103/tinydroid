@@ -18,7 +18,7 @@ public final class Allow extends Activity {
         for (int k = 0; k < files.getItemCount(); k++) s.append(files.getItemAt(k).getUri());
         // two questions that differ only in their files are not one
         i.setIdentifier(s.length() < 200 ? s.toString() : UUID.nameUUIDFromBytes(s.toString().getBytes()).toString());
-        return PendingIntent.getActivity(c, s.toString().hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT);
+        return PendingIntent.getActivity(c, s.toString().hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
     private String app() { return String.valueOf(Pm.get().app.applicationInfo.loadLabel(getPackageManager())); }
     @Override protected void onCreate(Bundle b) {

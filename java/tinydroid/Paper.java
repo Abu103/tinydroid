@@ -34,7 +34,7 @@ public final class Paper extends Activity {
             jobs.add(j);
             Bundle b = new Bundle();
             b.putParcelable(PrintManager.EXTRA_PRINT_JOB, new PrintJobInfo(j.info));
-            b.putParcelable(PrintManager.EXTRA_PRINT_DIALOG_INTENT, PendingIntent.getActivity(Boot.thread.getApplication(), jobs.size(), new Intent().setClassName("android", "tinydroid.Paper").putExtra(ID, jobs.size() - 1), 0).getIntentSender());
+            b.putParcelable(PrintManager.EXTRA_PRINT_DIALOG_INTENT, PendingIntent.getActivity(Boot.thread.getApplication(), jobs.size(), new Intent().setClassName("android", "tinydroid.Paper").putExtra(ID, jobs.size() - 1), PendingIntent.FLAG_IMMUTABLE).getIntentSender());
             return b;
         }
         public PrintJobInfo getPrintJobInfo(PrintJobId id, int app, int user) { for (Job j : jobs) if (j.info.getId().equals(id)) return new PrintJobInfo(j.info); return null; }
