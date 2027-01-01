@@ -90,7 +90,7 @@ public final class Ask extends Activity {
         String data = i.getData() == null ? null : i.getData().getSchemeSpecificPart();
         if (a.equals(STAY)) {
             if (data == null) return p.requestedPermissions.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS");
-            if (!Pm.get().sees(data)) return false;
+            Apps.App other = Apps.find(data); if (other == null || !Pm.get().sees(other)) return false;
             android.content.pm.PackageParser.Package q = Pm.get().pkg(data);
             return q != null && q.requestedPermissions.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS");
         }
