@@ -162,7 +162,9 @@ def prune_arsc(d, locales, density, width):
                 if v != 0xffffffff: yield c + start + v
     def values(c):
         for e in entries(c):
-            if u16(d, e + 2) & 1:
+            fl = u16(d, e + 2)
+            if fl & 8: yield e
+            elif fl & 1:
                 n = u32(d, e + 12); p = e + u16(d, e)
                 for _ in range(n): yield p + 4; p += 12
             else: yield e + u16(d, e)
