@@ -501,4 +501,28 @@ public abstract class Pm extends IPackageManager.Stub {
     public ResolveInfo resolveService(Intent i, String type, int flags, int user) { List<ResolveInfo> l = services(i, type, flags); return l.isEmpty() ? null : l.get(0); }
     public ParceledListSlice queryContentProviders(String proc, int uid, int flags, String key) { return new ParceledListSlice<>(app == null ? new ArrayList<ProviderInfo>() : providers()); }
     public PermissionGroupInfo getPermissionGroupInfo(String n, int f) { return null; }
+    // Android 17 flags are long and some calls gained userId/key parameters
+    public ApplicationInfo getApplicationInfo(String n, long flags, int user) { return getApplicationInfo(n, (int) flags, user); }
+    public PackageInfo getPackageInfo(String n, long flags, int user) { return getPackageInfo(n, (int) flags, user); }
+    public PackageInfo getPackageInfoVersioned(VersionedPackage v, long flags, int user) { return getPackageInfoVersioned(v, (int) flags, user); }
+    public int[] getPackageGids(String n, long flags, int user) { return getPackageGids(n, (int) flags, user); }
+    public ParceledListSlice getInstalledPackages(long flags, int user) { return getInstalledPackages((int) flags, user); }
+    public ParceledListSlice getInstalledApplications(long flags, int user) { return getInstalledApplications((int) flags, user); }
+    public ParceledListSlice getPackagesHoldingPermissions(String[] some, long flags, int user) { return getPackagesHoldingPermissions(some, (int) flags, user); }
+    public int getPackageUid(String n, long flags, int user) { return getPackageUid(n, (int) flags, user); }
+    public int checkSignatures(String a, String b, int user) { return checkSignatures(a, b); }
+    public InstallSourceInfo getInstallSourceInfo(String n, int user) { return getInstallSourceInfo(n); }
+    public void setComponentEnabledSetting(ComponentName c, int s, int flags, int user, String callingPackage) { setComponentEnabledSetting(c, s, flags, user); }
+    public ActivityInfo getActivityInfo(ComponentName c, long flags, int user) { return getActivityInfo(c, (int) flags, user); }
+    public ActivityInfo getReceiverInfo(ComponentName c, long flags, int user) { return getReceiverInfo(c, (int) flags, user); }
+    public ServiceInfo getServiceInfo(ComponentName c, long flags, int user) { return getServiceInfo(c, (int) flags, user); }
+    public ProviderInfo getProviderInfo(ComponentName c, long flags, int user) { return getProviderInfo(c, (int) flags, user); }
+    public ProviderInfo resolveContentProvider(String auth, long flags, int user) { return resolveContentProvider(auth, (int) flags, user); }
+    public ParceledListSlice queryIntentActivities(Intent i, String type, long flags, int user) { return queryIntentActivities(i, type, (int) flags, user); }
+    public ParceledListSlice queryIntentReceivers(Intent i, String type, long flags, int user) { return queryIntentReceivers(i, type, (int) flags, user); }
+    public ParceledListSlice queryIntentServices(Intent i, String type, long flags, int user) { return queryIntentServices(i, type, (int) flags, user); }
+    public ParceledListSlice queryIntentContentProviders(Intent i, String type, long flags, int user) { return queryIntentContentProviders(i, type, (int) flags, user); }
+    public ResolveInfo resolveIntent(Intent i, String type, long flags, int user) { return resolveIntent(i, type, (int) flags, user); }
+    public ResolveInfo resolveService(Intent i, String type, long flags, int user) { return resolveService(i, type, (int) flags, user); }
+    public ParceledListSlice queryContentProviders(String proc, int uid, long flags, String key) { return queryContentProviders(proc, uid, (int) flags, key); }
 }
