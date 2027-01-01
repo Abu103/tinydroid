@@ -513,7 +513,7 @@ pub fn synth_class(vm: &mut Vm, desc: &'static [u8], sup: ClassId, ifs: &[ClassI
 
 pub fn register(n: &mut Nats) {
     n.class("Ljava/lang/Class;");
-    n.n("getNameNative", |vm, a| { let s = vm.cls(rcls(vm, a)).name(); let s = prim_name(&s).unwrap_or(s); let r = vm.str_new(&s); let r = vm.intern(r); Ok(r as u64) });
+    n.n("getNameNative", |vm, a| { let k = vm.cls(rcls(vm, a)); let s = prim_name(k.desc()).unwrap_or_else(|| k.name()); let r = vm.str_new(&s); let r = vm.intern(r); Ok(r as u64) });
     n.n("getPrimitiveClass", |vm, a| {
         let s = vm.str_get(a.r(0));
         let i = ["boolean", "byte", "char", "short", "int", "long", "float", "double", "void"].iter().position(|p| *p == s);
@@ -795,6 +795,16 @@ fn throws(vm: &mut Vm, a: A) -> NRes {
     if let Some(d) = d { if let Some(x) = system_annot(d, s, b"Ldalvik/annotation/Throws;") { if let Some(Val::Array(ts)) = annot_elem(d, &x, b"value") { for t in ts { if let Val::Type(t) = t { v.push(vm.resolve_type(d, *t)?); } } } } }
     Ok(class_array(vm, &v) as u64)
 }
-pub(super) fn prim_name(s: &str) -> Option<String> {
-    Some(match s { "Z" => "boolean", "B" => "byte", "C" => "char", "S" => "short", "I" => "int", "J" => "long", "F" => "float", "D" => "double", "V" => "void", _ => return None }.into())
+/// Takes the descriptor, not the pretty name: an obfuscated class `LI;` also prints as "I".
+pub(super) fn prim_name(d: &[u8]) -> Option<String> {
+    Some(match d { b"Z" => "boolean", b"B" => "byte", b"C" => "char", b"S" => "short", b"I" => "int", b"J" => "long", b"F" => "float", b"D" => "double", b"V" => "void", _ => return None }.into())
+}
+
+#[cfg(test)]
+mod prim_tests {
+    #[test]
+    fn one_letter_class_is_not_a_primitive() {
+        assert_eq!(super::prim_name(b"I").as_deref(), Some("int"));
+        assert_eq!(super::prim_name(b"LI;"), None);
+    }
 }

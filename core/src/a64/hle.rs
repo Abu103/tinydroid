@@ -431,7 +431,7 @@ fn libc(r: &mut dyn Table) {
     for n in ["mallopt", "malloc_info", "malloc_iterate", "malloc_disable", "malloc_enable", "malloc_backtrace"] { r.f(n, |_, _| Ok(1)); }
     r.f("android_mallopt", |_, _| Ok(0));
     r.f("android_set_abort_message", |vm, c| { let s = unsafe { cstr(x!(c, 0)) }; vm.log(6, "native", &format!("abort message: {s}")); Ok(0) });
-    r.f("android_get_device_api_level", |_, _| Ok(30));
+    r.f("android_get_device_api_level", |_, _| Ok(36));
     r.f("android_fdsan_exchange_owner_tag", |_, _| Ok(0));
     r.f("android_fdsan_close_with_tag", |vm, c| { let _ = super::proc::close(vm, x!(c, 0) as i32); Ok(0) });
     r.f("getentropy", |vm, c| { vm.host.random(unsafe { std::slice::from_raw_parts_mut(x!(c, 0) as usize as *mut u8, x!(c, 1) as usize) }); Ok(0) });
