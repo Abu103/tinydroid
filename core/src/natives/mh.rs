@@ -88,7 +88,7 @@ fn frame(vm: &mut Vm, callee: &Sig, args: &[u64], types: [Ref; 2]) -> Ref {
         if letter(vm, *p) == b'L' { vm.heap.aset(refs, r, *v as Ref); r += 1; } else if wide(vm, *p) { vm.heap.w64(bytes, at, *v); at += 8; } else { vm.heap.w32(bytes, at, *v as u32); at += 4; }
     }
     let f = vm.heap.new_obj(c);
-    for (n, v) in [("callsiteType", types[0]), ("type", types[1]), ("references", refs), ("stackFrame", bytes)] { put(vm, f, n, v); }
+    for (n, v) in [("type", types[0]), ("references", refs), ("stackFrame", bytes)] { put(vm, f, n, v); }
     f
 }
 fn frame_args(vm: &Vm, f: Ref, s: &Sig) -> Vec<u64> {
@@ -152,22 +152,23 @@ pub fn invoke_custom(vm: &mut Vm, _t: &mut Thread, _d: &'static Dex, _pc: *const
 fn handle(vm: &mut Vm, t: &mut Thread, h: Ref, exact: bool, call: Sig, args: Vec<u64>) -> NRes {
     // (a handle may have a field of its own with the same name)
     let base = vm.boot("Ljava/lang/invoke/MethodHandle;");
-    let [kind, own, nominal] = ["handleKind", "type", "nominalType"].map(|n| vm.heap.r32(h, vm.field_off(base, n)));
+    let [kind, own] = ["handleKind", "type"].map(|n| vm.heap.r32(h, vm.field_off(base, n)));
     let what = vm.heap.r64(h, vm.field_off(base, "artFieldOrMethod"));
     let out = call.ret;
     let passed = if call.ps.len() == 1 && vm.cls(call.ps[0]).desc() == FRAME.as_bytes() { args[0] as Ref } else { 0 };
     let (want, args) = if passed == 0 { (call, args) } else { let s = sig(vm, part(vm, passed, "type")); let a = frame_args(vm, passed, &s); (s, a) };
     let mut to = sig(vm, own);
-    if passed == 0 && exact {
-        let n = if nominal != 0 { sig(vm, nominal) } else { to.clone() };
-        if n != want { return differ(vm, &n, &want); }
-    }
+    if passed == 0 && exact && to != want { return differ(vm, &to, &want); }
     if kind == TRANSFORM {
         let m = what as u32 - 1;
         let f = if passed != 0 { passed } else {
-            let args = convert(vm, &want, &to, args)?;
-            let from = method_type(vm, &want);
-            frame(vm, &to, &args, [from, own])
+            match convert(vm, &want, &to, args.clone()) {
+                Ok(a) => frame(vm, &to, &a, [own, own]),
+                Err(_) => {
+                    let from = method_type(vm, &want);
+                    frame(vm, &want, &args, [from, own])
+                }
+            }
         };
         // (this instruction is longer than other calls: only what comes after a call by us goes on behind it, so there has to be something also if nobody wants an answer)
         return Err(Trap::call(m, &[h, f]).then(back, &[to.ret, out, 0, f], 8));
@@ -233,7 +234,7 @@ fn access(vm: &mut Vm, t: &mut Thread, h: Ref, mode: usize, ps: &[ClassId], args
     let ty = letter(vm, var);
     let kind = vm.cls(vm.heap.class_of(h)).desc();
     let place = match kind {
-        b"Ljava/lang/invoke/FieldVarHandle;" => {
+        b"Ljava/lang/invoke/FieldVarHandle;" | b"Ljava/lang/invoke/StaticFieldVarHandle;" => {
             let f = Field::of_raw(vm.heap.r64(h, vm.field_off(vm.heap.class_of(h), "artField")));
             if at == 0 { vm.ensure_init(t, f.class())?; Place::Static(f) } else { Place::In(a[0] as Ref, f.off()) }
         }
@@ -302,6 +303,11 @@ fn access(vm: &mut Vm, t: &mut Thread, h: Ref, mode: usize, ps: &[ClassId], args
 pub fn register(n: &mut Nats) {
     // by reflection there is no type of a call: Android says no as well
     n.class("Ljava/lang/invoke/MethodHandle;");
+    n.n("invokeExactWithFrame", |vm, a| {
+        let (h, f) = (a.r(0), a.r(1));
+        let call = Sig { ps: vec![vm.boot(FRAME)], ret: vm.k.prims[Vm::prim_index(b'V')] };
+        handle(vm, vm.t(), h, true, call, vec![f as u64])
+    });
     for s in ["invoke", "invokeExact"] { n.n(s, |_, _| err(UNSUPPORTED, "MethodHandle.invoke and invokeExact cannot be called by reflection")); }
     n.class("Ljava/lang/invoke/VarHandle;");
     for s in MODES { n.n(s, |_, _| err(UNSUPPORTED, "the methods of a VarHandle cannot be called by reflection")); }

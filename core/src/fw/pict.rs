@@ -240,10 +240,10 @@ pub fn register(n: &mut Nats) {
     }
     n.class("Landroid/graphics/BitmapRegionDecoder;");
     const PART: &str = "Landroid/graphics/BitmapRegionDecoder;";
-    n.n("nativeNewInstance([BIIZ)Landroid/graphics/BitmapRegionDecoder;", |vm, a| { let v = vm.cut(a.r(0), a.u(1), a.u(2))?.to_vec(); whole(vm, v, PART) });
-    n.n("nativeNewInstance(Ljava/io/FileDescriptor;Z)Landroid/graphics/BitmapRegionDecoder;", |vm, a| { let v = file(vm, a.r(0))?; whole(vm, v, PART) });
-    n.n("nativeNewInstance(Ljava/io/InputStream;[BZ)Landroid/graphics/BitmapRegionDecoder;", |vm, a| slurp(vm, a.r(0), a.r(1), &[], 0, |vm, d, _, _| whole(vm, d, PART)));
-    n.n("nativeNewInstance(JZ)Landroid/graphics/BitmapRegionDecoder;", |vm, a| { let v = asset(a.j(0)); whole(vm, v, PART) });
+    n.n("nativeNewInstance([BII)Landroid/graphics/BitmapRegionDecoder;", |vm, a| { let v = vm.cut(a.r(0), a.u(1), a.u(2))?.to_vec(); whole(vm, v, PART) });
+    n.n("nativeNewInstance(Ljava/io/FileDescriptor;)Landroid/graphics/BitmapRegionDecoder;", |vm, a| { let v = file(vm, a.r(0))?; whole(vm, v, PART) });
+    n.n("nativeNewInstance(Ljava/io/InputStream;[B)Landroid/graphics/BitmapRegionDecoder;", |vm, a| slurp(vm, a.r(0), a.r(1), &[], 0, |vm, d, _, _| whole(vm, d, PART)));
+    n.n("nativeNewInstance(J)Landroid/graphics/BitmapRegionDecoder;", |vm, a| { let v = asset(a.j(0)); whole(vm, v, PART) });
     n.n("nativeDecodeRegion", |vm, a| part(vm, a, true));
     n.n("nativeGetWidth", |_, a| Ok(wh(a.j(0)).w as u64));
     n.n("nativeGetHeight", |_, a| Ok(wh(a.j(0)).h as u64));

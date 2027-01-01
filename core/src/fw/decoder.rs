@@ -66,6 +66,34 @@ pub fn colours(vm: &mut Vm, id: u8, deep: bool) -> NRes {
     }
     named(vm, match (id, deep) { (space::SRGB, true) => space::EXTENDED, (space::LINEAR, true) => space::LINEAR_EXTENDED, _ => id })
 }
+/// A boxed Integer for an id: made here, so looking it up is one call and not two.
+fn box_int(vm: &mut Vm, id: u8) -> NRes {
+    let ic = vm.boot("Ljava/lang/Integer;");
+    let t = vm.t();
+    vm.ensure_init(t, ic)?;
+    let off = vm.field_off(ic, "value");
+    let o = vm.heap.new_obj(ic);
+    vm.store(o, off, b'I', id as u64);
+    Ok(o as u64)
+}
+pub fn named_then(vm: &mut Vm, id: u8, cb: ContFn, st: &[u32]) -> NRes {
+    let c = vm.boot("Landroid/graphics/ColorSpace;");
+    let t = vm.t();
+    vm.ensure_init(t, c)?;
+    if let Some(f) = vm.find_field(c, b"sNamedColorSpaces", None) {
+        let l = vm.static_get(f) as Ref;
+        return cb(vm, st, Ok(if l != 0 && (id as u32) < vm.heap.len(l) { vm.heap.r32(l, 8 + id as u32 * 4) as u64 } else { 0 }));
+    }
+    if let Some(f) = vm.find_field(c, b"sNamedColorSpaceMap", None) {
+        let map = vm.static_get(f) as Ref;
+        if map == 0 { return cb(vm, st, Ok(0)); }
+        let boxed = box_int(vm, id)? as Ref;
+        let hc = vm.boot("Ljava/util/HashMap;");
+        let m = vm.method(hc, "get", "(Ljava/lang/Object;)Ljava/lang/Object;");
+        return Err(Trap::call(m, &[map, boxed]).then(cb, st, 0b11).catching());
+    }
+    cb(vm, st, Ok(0))
+}
 pub fn named(vm: &mut Vm, id: u8) -> NRes {
     let c = vm.boot("Landroid/graphics/ColorSpace;");
     let t = vm.t();
@@ -77,11 +105,10 @@ pub fn named(vm: &mut Vm, id: u8) -> NRes {
     if let Some(f) = vm.find_field(c, b"sNamedColorSpaceMap", None) {
         let map = vm.static_get(f) as Ref;
         if map == 0 { return Ok(0); }
-        let ic = vm.boot("Ljava/lang/Integer;");
-        let boxed = mk(vm, ic, "(I)V", &[id as u32])?;
+        let boxed = box_int(vm, id)? as Ref;
         let hc = vm.boot("Ljava/util/HashMap;");
         let m = vm.method(hc, "get", "(Ljava/lang/Object;)Ljava/lang/Object;");
-        return Err(Trap::call(m, &[map, boxed as u32]));
+        return Err(Trap::call(m, &[map, boxed]));
     }
     Ok(0)
 }
@@ -91,7 +118,7 @@ pub fn register(n: &mut Nats) {
     n.n("nCreate(JZLandroid/graphics/ImageDecoder$Source;)Landroid/graphics/ImageDecoder;", |vm, a| { let s = unsafe { &mut *(a.j(0) as usize as *mut super::assets::Asset) }; s.pos = 0; let mut v = vec![0; s.size as usize]; s.read(&mut v); decoder(vm, v, a.r(3), 0) });
     n.n("nCreate([BIIZLandroid/graphics/ImageDecoder$Source;)Landroid/graphics/ImageDecoder;", |vm, a| { let v = vm.cut(a.r(0), a.u(1), a.u(2))?.to_vec(); decoder(vm, v, a.r(4), 0) });
     n.n("nCreate(Ljava/nio/ByteBuffer;IIZLandroid/graphics/ImageDecoder$Source;)Landroid/graphics/ImageDecoder;", |vm, a| { let p = super::buf_at(vm, a.r(0)); let v = unsafe { std::slice::from_raw_parts(p, (a.i(2) - a.i(1)).max(0) as usize) }.to_vec(); decoder(vm, v, a.r(4), 0) });
-    n.n("nCreate(Ljava/io/FileDescriptor;ZLandroid/graphics/ImageDecoder$Source;)Landroid/graphics/ImageDecoder;", |vm, a| { let v = super::pict::file(vm, a.r(0))?; decoder(vm, v, a.r(2), 0) });
+    n.n("nCreate(Ljava/io/FileDescriptor;JZLandroid/graphics/ImageDecoder$Source;)Landroid/graphics/ImageDecoder;", |vm, a| { let v = super::pict::file(vm, a.r(0))?; decoder(vm, v, a.r(4), 0) });
     n.n("nCreate(Ljava/io/InputStream;[BZLandroid/graphics/ImageDecoder$Source;)Landroid/graphics/ImageDecoder;", |vm, a| super::pict::slurp(vm, a.r(0), a.r(1), &[a.r(3)], 1, |vm, d, st, e| decoder(vm, d, st[0], e)));
     n.n("nClose", |vm, a| { let g = dc(a.j(0)).thrown; if g != 0 { vm.drop_global(g); } crate::free::<Dec>(a.j(0)); Ok(0) });
     n.n("nGetMimeType", |vm, a| { let m = dc(a.j(0)).i.mime; Ok(vm.str_new(m) as u64) });

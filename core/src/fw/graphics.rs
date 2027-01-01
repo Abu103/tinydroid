@@ -208,6 +208,16 @@ struct Wish { np: Option<Vec<u8>>, edges: Option<Vec<u8>>, den: i32, scale: f32,
 type Made = Option<(Wish, crate::gfx::image::Sole)>;
 /// The format that a decoder makes of it
 fn wanted(cfg: i32, i: &crate::gfx::image::Info) -> Fmt { match cfg { 1 if i.gray => Fmt::A8, 3 if !i.alpha => Fmt::Rgb565, 6 => Fmt::F16, _ if i.deep => Fmt::F16, _ => Fmt::Rgba } }
+/// What is left of BitmapFactory.Options and the picture after the colour space has been asked for.
+struct Dec { d: Bytes, i: crate::gfx::image::Info, sample: i32, den: i32, scale: f32, mutable: bool, cfg: i32, plain: bool, label: u8, bounds: bool }
+fn after_cs(vm: &mut Vm, st: &[u32], r: Result<u64, Ref>) -> NRes {
+    let (opts, pad) = (st[0], st[1]);
+    let h = st[2] as u64 | (st[3] as u64) << 32;
+    let s = unsafe { *Box::from_raw(h as usize as *mut Dec) };
+    let c = match r { Ok(c) => c, Err(_) => 0 };
+    if opts != 0 { vm.set_field(opts, "outColorSpace", c); }
+    decode_rest(vm, s, opts, pad)
+}
 fn decode_opts(vm: &mut Vm, d: Bytes, opts: Ref, pad: Ref) -> NRes {
     let i = match crate::gfx::image::info(&d) { Some(i) => i, None => { if opts != 0 { vm.set_field(opts, "outWidth", u32::MAX as u64); vm.set_field(opts, "outHeight", u32::MAX as u64); } return Ok(0); } };
     let mut sample = 1;
@@ -216,6 +226,8 @@ fn decode_opts(vm: &mut Vm, d: Bytes, opts: Ref, pad: Ref) -> NRes {
     let (mut cfg, mut plain) = (5, false);
     let said = space::of(&d);
     let mut label = said.as_ref().map_or(0, |s| super::decoder::number_of(vm, s));
+    let mut bounds = false;
+    let mut cs = None;
     if opts != 0 {
         sample = (vm.get_field(opts, "inSampleSize") as i32).max(1);
         mutable = vm.get_field(opts, "inMutable") != 0;
@@ -239,10 +251,27 @@ fn decode_opts(vm: &mut Vm, d: Bytes, opts: Ref, pad: Ref) -> NRes {
         vm.set_field(opts, "outConfig", c as u64);
         let c = vm.get_field(opts, "inPreferredColorSpace") as Ref;
         if c != 0 { let h = vm.get_field(c, "mNativePtr") as i64; label = super::decoder::space_at(vm, h); }
-        let c = if f == Fmt::A8 || label >= 100 { 0 } else { super::decoder::colours(vm, label, f == Fmt::F16)? };
-        vm.set_field(opts, "outColorSpace", c);
-        if vm.get_field(opts, "inJustDecodeBounds") != 0 { return Ok(0); }
+        bounds = vm.get_field(opts, "inJustDecodeBounds") != 0;
+        if f != Fmt::A8 && label < 100 {
+            let id = match (label, f == Fmt::F16) { (space::SRGB, true) => space::EXTENDED, (space::LINEAR, true) => space::LINEAR_EXTENDED, _ => label };
+            cs = Some(id);
+        }
     }
+    let s = Dec { d, i, sample, den, scale, mutable, cfg, plain, label, bounds };
+    match cs {
+        Some(id) => {
+            let h = crate::handle(s);
+            super::decoder::named_then(vm, id, after_cs, &[opts, pad, h as u32, (h >> 32) as u32])
+        }
+        None => {
+            if opts != 0 { vm.set_field(opts, "outColorSpace", 0); }
+            decode_rest(vm, s, opts, pad)
+        }
+    }
+}
+fn decode_rest(vm: &mut Vm, s: Dec, opts: Ref, pad: Ref) -> NRes {
+    let Dec { d, i, sample, den, scale, mutable, cfg, plain, label, bounds } = s;
+    if bounds { return Ok(0); }
     let long = i.w as i64 * i.h as i64 > crate::gfx::image::LONG;
     let mut to = wanted(cfg, &i);
     let hard = cfg == 7 && !mutable;
@@ -819,6 +848,7 @@ pub fn register(n: &mut Nats) {
         new_bitmap(vm, b, -1, None, a.z(6))
     });
     n.n("nativeGetNativeFinalizer", |_, _| Ok(crate::finalizer::<Rc<Bmp>>()));
+    n.n("nativeHasGainmap", |_, _| Ok(0));
     n.n("nativeSetGainmap", |_, _| Ok(0));
     n.n("nativeCopy", |vm, a| { let s = bmp(a.j(0)); let b = convert(s, if a.i(2) == 7 && s.fmt == Fmt::F16 { Fmt::F16 } else { fmt_of(a.i(2)) }); b.hard.set(a.i(2) == 7); if s.lean.get() { like(vm, &b); } b.gen.set(vm.next_seq as u32); vm.next_seq += 1; new_bitmap(vm, b, -1, None, a.z(3)) });
     n.n("nativeCopyPreserveInternalConfig", |vm, a| { let s = bmp(a.j(0)); let b = convert(s, s.fmt); b.lean.set(s.lean.get()); new_bitmap(vm, b, -1, None, false) });

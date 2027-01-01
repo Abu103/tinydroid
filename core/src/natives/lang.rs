@@ -772,7 +772,7 @@ pub fn register(n: &mut Nats) {
     n.n("getSimpleNameNative", |vm, a| {
         let k = vm.class_from_mirror(a.r(0));
         let k = vm.cls(k);
-        let s = super::reflect::prim_name(k.desc()).unwrap_or_else(|| { let n = k.name(); let s = n.rsplit('$').next().unwrap_or(&n); if s.chars().next().map_or(true, |c| c.is_ascii_digit()) { String::new() } else { s.to_string() } });
+        let s = super::reflect::prim_name(k.desc()).unwrap_or_else(|| { let n = k.name(); let s = n.rsplit('$').next().unwrap_or(&n); let s = s.rsplit('.').next().unwrap_or(s); if s.chars().next().map_or(true, |c| c.is_ascii_digit()) { String::new() } else { s.to_string() } });
         Ok(vm.str_new(&s) as u64)
     });
     let ext_data = |vm: &mut Vm, a: A| -> NRes {
